@@ -1,0 +1,4 @@
+{"title":"Synthetic review workflow","width":760,"height":320,
+ "nodes":[{"id":"a","box":[40,128,140,60],"label":"Draft","ref":"Example row 1"},{"id":"b","box":[288,104,160,106],"label":"Reference","ref":"Example row 2"},{"id":"c","box":[578,128,140,60],"label":"Review","ref":"Example row 3"}],
+ "edges":[{"id":"ac","src":"a","dst":"c","kind":"arrow","ref":"Example rule 1"},{"id":"ca","src":"c","dst":"a","kind":"dashed","ref":"Example rule 2"}],
+ "legend":{"arrow":"Submit","dashed":"Return"}}

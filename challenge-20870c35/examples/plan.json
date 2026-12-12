@@ -1,0 +1,48 @@
+{
+  "mode": "new",
+  "seconds": 60,
+  "count": 2,
+  "slides": [
+    {
+      "layout": 0,
+      "title": "Two review paths",
+      "body": [
+        "Synthetic workflow study"
+      ],
+      "notes": "What evidence is available?",
+      "seconds": 18,
+      "evidence": [
+        "Example p.1"
+      ],
+      "limit": "Teaching only",
+      "takeaway": "A comparison needs a common task.",
+      "transition": "Check the two timings."
+    },
+    {
+      "layout": 1,
+      "title": "Review time fell by 2 minutes",
+      "body": [
+        "8 to 6 minutes",
+        "One pair of observations"
+      ],
+      "notes": "Point out the observed difference and avoid a causal interpretation.",
+      "seconds": 42,
+      "evidence": [
+        "Example p.2, Fig.1"
+      ],
+      "limit": "No causal claim",
+      "takeaway": "The difference is descriptive.",
+      "transition": "Discuss replication."
+    }
+  ],
+  "audience": "Editorial team",
+  "goal": "Decide what evidence to collect next",
+  "questions": [
+    {
+      "question": "Can we generalize?",
+      "answer": "Only one pair was timed.",
+      "page": 2,
+      "ref": "Example p.2"
+    }
+  ]
+}
