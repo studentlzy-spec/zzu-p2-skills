@@ -6,13 +6,19 @@ Usage:
 Plan paths are relative to the plan file. Needs python-pptx and Pillow.
 """
 import hashlib, json, sys
+from io import BytesIO
 from pathlib import Path
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.opc.package import Part
 from pptx.oxml.ns import qn
+from pptx.parts.chart import ChartPart
 from pptx.util import Emu, Inches
 
 EMU = 914400
+CHART_CT = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+EMBEDDED_XLSX_TEMPLATE = "/ppt/embeddings/Microsoft_Excel_Worksheet%d.xlsx"
 TITLE = {"TITLE", "CENTER_TITLE", "VERTICAL_TITLE"}
 BODY = {"BODY", "OBJECT", "SUBTITLE", "VERTICAL_BODY", "VERTICAL_OBJECT"}
 PH_NAMES = {}
@@ -71,14 +77,77 @@ def add_box(slide, left, top, width, height):
     tb = slide.shapes.add_textbox(Emu(int(left)), Emu(int(top)), Emu(int(width)), Emu(int(height)))
     tb.text_frame.word_wrap = True
     return tb
-def add_picture(slide, path, box):
+def add_picture(slide, source, box):
     from PIL import Image
-    with Image.open(path) as im: iw, ih = im.size
+    is_stream = hasattr(source, "read")
+    probe = BytesIO(source.read()) if is_stream else source
+    with Image.open(probe) as im: iw, ih = im.size
+    if is_stream: source.seek(0)
+    target = source if is_stream else str(source)
     bw, bh = box[2:]
     scale = min(bw / iw, bh / ih)
     w, h = int(iw * scale), int(ih * scale)
     left, top = int(box[0] + (bw - w) / 2), int(box[1] + (bh - h) / 2)
-    return slide.shapes.add_picture(str(path), Emu(left), Emu(top), Emu(w), Emu(h))
+    return slide.shapes.add_picture(target, Emu(left), Emu(top), Emu(w), Emu(h))
+def _embedded_workbook_rel(chart_part):
+    """Return the single embedded-workbook relationship of `chart_part`.
+
+    Raises ValueError for linked/external/complex or ambiguous parts so the
+    caller can report a clear partial instead of guessing or following links.
+    """
+    rels = list(chart_part.rels.values())
+    external = [r for r in rels if r.is_external]
+    if external:
+        raise ValueError("chart part has external/linked relationship(s): %s"
+                         % ", ".join(sorted({r.reltype for r in external})))
+    other = [r for r in rels if r.reltype != RT.PACKAGE]
+    if other:
+        raise ValueError("chart part has unsupported relationship(s): %s"
+                         % ", ".join(sorted({r.reltype for r in other})))
+    pkg = [r for r in rels if r.reltype == RT.PACKAGE]
+    if len(pkg) != 1:
+        raise ValueError("chart part must have exactly one embedded workbook, found %d" % len(pkg))
+    return pkg[0]
+def copy_chart(slide, package, old_chart, box):
+    """Copy native chart `old_chart` into `slide` as a new editable chart part.
+
+    Reuses the original workbook bytes and chart XML, remapping relationship
+    IDs onto new package parts. Returns (shape, info); raises ValueError on any
+    unsupported part. The source package is never modified.
+    """
+    part = old_chart.chart.part
+    if not isinstance(part, ChartPart):
+        raise ValueError("source chart is not backed by a native chart part")
+    if part.content_type != CHART_CT:
+        raise ValueError("source chart part has unexpected content type %r" % part.content_type)
+    wb_rel = _embedded_workbook_rel(part)
+    ext = part._element.find(qn("c:externalData"))
+    if ext is None:
+        raise ValueError("chart XML has no c:externalData element")
+    rid = ext.get(qn("r:id"))
+    if not rid or rid != wb_rel.rId or wb_rel.is_external:
+        raise ValueError("chart externalData does not reference its embedded workbook")
+    old_wb = wb_rel.target_part
+    if old_wb.content_type!="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or not old_wb.blob.startswith(b"PK"):
+        raise ValueError("source workbook is not an embedded XLSX")
+    new_wb = Part.load(package.next_partname(EMBEDDED_XLSX_TEMPLATE),
+                       old_wb.content_type, package, old_wb.blob)
+    new_chart = ChartPart.load(package.next_partname(ChartPart.partname_template),
+                               part.content_type, package, part.blob)
+    new_rid = new_chart.relate_to(new_wb, RT.PACKAGE)
+    new_ext = new_chart._element.find(qn("c:externalData"))
+    if new_ext is None:
+        raise ValueError("migrated chart XML lost c:externalData")
+    new_ext.set(qn("r:id"), new_rid)
+    chart_rid = slide.part.relate_to(new_chart, RT.CHART)
+    frame = slide.shapes._add_chart_graphicFrame(chart_rid, int(box[0]), int(box[1]),
+                                                 int(box[2]), int(box[3]))
+    shape = slide.shapes._shape_factory(frame)
+    info = {"source_chart_id": old_chart.shape_id,
+            "chart_part": str(new_chart.partname), "workbook_part": str(new_wb.partname),
+            "chart_sha256": hashlib.sha256(new_chart.blob).hexdigest(),
+            "workbook_sha256": hashlib.sha256(new_wb.blob).hexdigest()}
+    return shape, info
 def notes_for(sp, mode, src=None):
     parts = []
     if sp.get("notes"): parts.append(str(sp["notes"]))
@@ -100,7 +169,7 @@ def overlap(a, b):
     return not (a.left + a.width <= b.left or b.left + b.width <= a.left or
                 a.top + a.height <= b.top or b.top + b.height <= a.top)
 def layout_idx(prs, slide):
-    for i, lay in enumerate(prs.slide_layouts):
+    for i, lay in enumerate(slide.slide_layout.slide_master.slide_layouts):
         if lay.part is slide.slide_layout.part: return i
     return None
 
@@ -113,7 +182,7 @@ def page_record(prs, slide, index, seconds, sp=None, old=None):
         title = title or str(sp.get("title") or "")
         if not body and isinstance(sp.get("body"), list):
             body = [str(x) for x in sp["body"] if str(x).strip()]
-    rec = {"output_index": index, "slide_id": slide.slide_id, "layout_index": layout_idx(prs, slide),
+    rec = {"master":str(slide.slide_layout.slide_master.part.partname),"output_index": index, "slide_id": slide.slide_id, "layout_index": layout_idx(prs, slide),
            "layout": slide.slide_layout.name, "title": title, "body": body, "all_texts": texts(slide),
            "notes": notes_of(slide), "seconds": seconds,
            "source_slide": sp.get("source_slide") if sp else None,
@@ -130,26 +199,31 @@ def cmd_inspect(path):
     prs = Presentation(path)
     out = {"file": str(Path(path)), "sha256": sha(path), "slide_width_in": inch(prs.slide_width),
            "slide_height_in": inch(prs.slide_height), "layouts": [], "slides": []}
-    for i, lay in enumerate(prs.slide_layouts):
-        phs = [{"idx": sh.placeholder_format.idx, "type": ptype(sh), "name": sh.name, **geo(sh)}
-               for sh in lay.placeholders]
-        phs.sort(key=lambda p: (p["idx"] is None, p["idx"]))
-        out["layouts"].append({"index": i, "name": lay.name, "placeholders": phs})
+    for mi,master in enumerate(prs.slide_masters):
+        for i, lay in enumerate(master.slide_layouts):
+            phs = [{"idx": sh.placeholder_format.idx, "type": ptype(sh), "name": sh.name, **geo(sh)}
+                   for sh in lay.placeholders]
+            phs.sort(key=lambda p: (p["idx"] is None, p["idx"]))
+            out["layouts"].append({"index": i, "master_index":mi, "master":str(master.part.partname), "part":str(lay.part.partname), "name": lay.name, "placeholders": phs})
     for i, s in enumerate(prs.slides):
-        out["slides"].append({"index": i + 1, "slide_id": s.slide_id, "layout_index": layout_idx(prs, s),
+        out["slides"].append({"index": i + 1, "slide_id": s.slide_id, "layout_index": layout_idx(prs, s),"master":str(s.slide_layout.slide_master.part.partname),
                               "layout": s.slide_layout.name, "texts": texts(s), "notes": notes_of(s),
                               "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),**geo(sh)) for sh in shapes(s.shapes)]})
     print(json.dumps(out, ensure_ascii=False, indent=2))
-def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
+def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None):
     sw, sh = int(prs.slide_width), int(prs.slide_height)
     pages = []
     for i, sp in enumerate(slides):
         dev, li, src = [], sp.get("layout"), sp.get("source_slide")
-        if not isinstance(li, int) or isinstance(li, bool) or not (0 <= li < len(prs.slide_layouts)):
+        mi=sp.get("master_index",0)
+        if type(mi)!=int or not 0<=mi<len(prs.slide_masters):
+            reasons.append(f"Slide {i+1}: invalid master index {mi}");continue
+        layouts=prs.slide_masters[mi].slide_layouts
+        if type(li)!=int or not 0<=li<len(layouts):
             reasons.append("slide %d: invalid layout index %r" % (i + 1, li)); continue
-        if mode == "adapt" and (not isinstance(src, int) or not (1 <= src <= len(old))):
+        if mode == "adapt" and (type(src) is not int or not (1 <= src <= len(old))):
             reasons.append("slide %d: adapt needs a valid source_slide" % (i + 1)); continue
-        slide = prs.slides.add_slide(prs.slide_layouts[li])
+        slide = prs.slides.add_slide(layouts[li])
         title, body = str(sp.get("title") or ""), sp.get("body") or []
         if not isinstance(body, list): body, dev = [str(body)], dev + ["body was not a list; wrapped as one paragraph"]
         tph, bph = find_ph(slide, TITLE), find_ph(slide, BODY)
@@ -159,14 +233,98 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
             dev.append("title placeholder missing; added text box")
         body_left, body_top, body_w, body_h = Inches(0.6), Inches(1.35), sw - Inches(1.2), sh - Inches(1.85)
         if tph is not None and tph.top is not None and tph.height is not None: body_top=max(body_top,tph.top+tph.height+Inches(0.09))
-        fig, fig_path = None, resolve(base_dir, sp.get("figure"))
-        if sp.get("figure") and (fig_path is None or not fig_path.exists()):
+        fig, fig_path, fig_info = None, resolve(base_dir, sp.get("figure")), None
+        pic_id = sp.get("source_picture_id")
+        chart_id = sp.get("source_chart_id")
+        has_figure, has_pic, has_chart = bool(sp.get("figure")), pic_id is not None, chart_id is not None
+        if int(has_figure) + int(has_pic) + int(has_chart) > 1:
+            msg = "slide %d: figure, source_picture_id and source_chart_id are mutually exclusive" % (i + 1)
+            reasons.append(msg); dev.append(msg)
+        elif has_chart:
+            if mode != "adapt":
+                msg = "slide %d: source_chart_id is only valid in adapt mode" % (i + 1)
+                reasons.append(msg); dev.append(msg)
+            elif not isinstance(chart_id, int) or isinstance(chart_id, bool):
+                msg = "slide %d: source_chart_id must be an integer shape ID, got %r" % (i + 1, chart_id)
+                reasons.append(msg); dev.append(msg)
+            elif type(src) is not int or not (1 <= src <= len(old)):
+                msg = "slide %d: source_chart_id needs a valid source_slide" % (i + 1)
+                reasons.append(msg); dev.append(msg)
+            else:
+                matches = [x for x in src_prs.slides[src - 1].shapes if x.shape_id == chart_id]
+                if not matches:
+                    msg = "slide %d: source_chart_id %d not found on source slide %d" % (i + 1, chart_id, src)
+                    reasons.append(msg); dev.append(msg)
+                elif len(matches) > 1:
+                    msg = "slide %d: source_chart_id %d is ambiguous (%d matches)" % (i + 1, chart_id, len(matches))
+                    reasons.append(msg); dev.append(msg)
+                elif not getattr(matches[0], "has_chart", False):
+                    msg = "slide %d: source_chart_id %d is %s, not a native chart" % (i + 1, chart_id, matches[0].shape_type)
+                    reasons.append(msg); dev.append(msg)
+                else:
+                    body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
+                    box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
+                    try:
+                        fig, fig_info = copy_chart(slide, prs.part.package, matches[0], box)
+                    except ValueError as e:
+                        msg = "slide %d: cannot migrate source chart %d: %s" % (i + 1, chart_id, e)
+                        reasons.append(msg); dev.append(msg)
+                    except Exception as e:
+                        msg = "slide %d: cannot place source chart %d: %s" % (i + 1, chart_id, e)
+                        reasons.append(msg); dev.append(msg)
+        elif has_pic:
+            if mode != "adapt":
+                msg = "slide %d: source_picture_id is only valid in adapt mode" % (i + 1)
+                reasons.append(msg); dev.append(msg)
+            elif not isinstance(pic_id, int) or isinstance(pic_id, bool):
+                msg = "slide %d: source_picture_id must be an integer shape ID, got %r" % (i + 1, pic_id)
+                reasons.append(msg); dev.append(msg)
+            elif type(src) is not int or not (1 <= src <= len(old)):
+                msg = "slide %d: source_picture_id needs a valid source_slide" % (i + 1)
+                reasons.append(msg); dev.append(msg)
+            else:
+                matches = [x for x in src_prs.slides[src - 1].shapes if x.shape_id == pic_id]
+                if not matches:
+                    msg = "slide %d: source_picture_id %d not found on source slide %d" % (i + 1, pic_id, src)
+                    reasons.append(msg); dev.append(msg)
+                elif len(matches) > 1:
+                    msg = "slide %d: source_picture_id %d is ambiguous (%d matches)" % (i + 1, pic_id, len(matches))
+                    reasons.append(msg); dev.append(msg)
+                else:
+                    pic = matches[0]
+                    crop = ("crop_left", "crop_top", "crop_right", "crop_bottom")
+                    if pic.shape_type != MSO_SHAPE_TYPE.PICTURE:
+                        msg = "slide %d: source_picture_id %d is %s, not a native picture" % (i + 1, pic_id, pic.shape_type)
+                        reasons.append(msg); dev.append(msg)
+                    elif any(getattr(pic, k, 0) for k in crop):
+                        msg = "slide %d: source picture %d is cropped; cannot copy exact bytes" % (i + 1, pic_id)
+                        reasons.append(msg); dev.append(msg)
+                    elif getattr(pic, "rotation", 0):
+                        msg = "slide %d: source picture %d is rotated; cannot copy unrotated" % (i + 1, pic_id)
+                        reasons.append(msg); dev.append(msg)
+                    else:
+                        try: blob = pic.image.blob
+                        except Exception as e:
+                            blob = None; msg = "slide %d: cannot read source picture %d bytes: %s" % (i + 1, pic_id, e)
+                            reasons.append(msg); dev.append(msg)
+                        if blob is not None:
+                            body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
+                            box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
+                            try:
+                                fig = add_picture(slide, BytesIO(blob), box)
+                                fig_info = {"source_picture_id": pic_id, "sha256": hashlib.sha256(blob).hexdigest()}
+                            except Exception as e:
+                                msg = "slide %d: cannot place source picture %d: %s" % (i + 1, pic_id, e)
+                                reasons.append(msg); dev.append(msg)
+        elif sp.get("figure") and (fig_path is None or not fig_path.exists()):
             msg = "slide %d: missing figure %s" % (i + 1, sp.get("figure"))
             reasons.append(msg); missing.append(msg); dev.append(msg)
         elif fig_path is not None:
             body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
             box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
-            try: fig = add_picture(slide, fig_path, box)
+            try:
+                fig = add_picture(slide, fig_path, box)
+                fig_info = {"path": str(fig_path), "sha256": sha(fig_path)}
             except Exception as e:
                 msg = "slide %d: cannot place figure: %s" % (i + 1, e); reasons.append(msg); dev.append(msg)
         if bph is not None:
@@ -183,7 +341,7 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
                 add_box(slide, int(fig.left), top, int(fig.width), Inches(0.35)).text_frame.text = str(sp["caption"])
         nt = notes_for(sp, mode, src)
         if nt: slide.notes_slide.notes_text_frame.text = nt
-        pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev})
+        pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev, "figure": fig_info})
     return pages
 def build_edit(prs, slides, audit):
     mapping = {}
@@ -260,14 +418,17 @@ def cmd_build(plan_path, outdir):
             audit["sources"]["source"] = {"path": str(src), "sha256": sha(src), "unchanged": True}
         if mode == "edit": build_edit(prs, slides, audit)
         else:
-            old = [texts(s) for s in Presentation(str(src)).slides] if mode == "adapt" else []
+            src_prs = Presentation(str(src)) if mode == "adapt" else None
+            old = [texts(s) for s in src_prs.slides] if src_prs is not None else []
             strip_slides(prs)
-            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"])
+            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"], src_prs)
             total = 0
             for i, p in enumerate(pages):
                 old_texts = old[p["plan"]["source_slide"] - 1] if mode == "adapt" else None
                 rec = page_record(prs, p["slide"], i + 1, p["seconds"], p["plan"], old_texts)
-                rec["deviations"] = p["dev"]; audit["slides"].append(rec); total += p["seconds"]
+                rec["deviations"] = p["dev"]
+                if p.get("figure"): rec["figure"] = p["figure"]
+                audit["slides"].append(rec); total += p["seconds"]
             audit["time_seconds"]["slide_total"] = total
             if plan.get("seconds") is not None and plan["seconds"] != total:
                 audit["deviations"].append("planned seconds %r != slide total %d" % (plan["seconds"], total))

@@ -4,6 +4,38 @@ import argparse, tempfile, json, hashlib, shutil, subprocess, sys
 import fitz
 from pptx import Presentation
 
+def clean(text):
+    import unicodedata
+    return "".join(unicodedata.normalize("NFKC",text).replace("\u00ad","").split())
+
+def visible_text(shapes):
+    for shape in shapes:
+        if getattr(shape,"has_text_frame",False):
+            for paragraph in shape.text_frame.paragraphs:
+                if paragraph.text.strip():yield shape.shape_id,paragraph.text
+        if getattr(shape,"has_table",False):
+            for row in shape.table.rows:
+                for cell in row.cells:
+                    if cell.text.strip():yield shape.shape_id,cell.text
+        if hasattr(shape,"shapes"):yield from visible_text(shape.shapes)
+
+def verify_slide(page,deck,number,log):
+    # Dimensions are EMU in the editable source and points in the PDF.
+    w,h=deck.slide_width/12700,deck.slide_height/12700
+    if max(abs(w-page.rect.width),abs(h-page.rect.height))>1:
+        log["issues"].append(f"Page {number}: PDF size differs from slide")
+    actual=clean(page.get_text())
+    missing=[]
+    seen=list(visible_text(deck.slides[number-1].shapes))
+    for sid,line in seen:
+        token=clean(line)
+        if token and token not in actual:
+            missing.append(dict(shape_id=sid,excerpt=line[:120]))
+    if missing:log["issues"].append(f"Page {number}: check missing or outlined text in {len(missing)} fragment(s)")
+    log.setdefault("pages",[]).append(dict(page=number,fragments=len(seen),unmatched=missing,
+        pdf_size_pt=list(page.rect)[2:],source_size_pt=[w,h],
+        text_layer=bool(actual),scope="Text frames and table cells. Inspect charts, images and glyphs separately."))
+
 def render(deck,out,existing=None):
     out.mkdir(exist_ok=True,parents=True)
     log=dict(status='partial',source_sha256=hashlib.sha256(deck.read_bytes()).hexdigest(),files=[],issues=[])
@@ -20,8 +52,10 @@ def render(deck,out,existing=None):
                 pdf=temp/(deck.stem+'.pdf')
                 log["renderer"]=Path(office).name
             with fitz.open(pdf) as doc:
-                if not doc.is_pdf or len(doc)!=len(Presentation(deck).slides):raise ValueError('PDF slide count mismatch')
+                slides=Presentation(deck)
+                if not doc.is_pdf or len(doc)!=len(slides.slides):raise ValueError('PDF slide count mismatch')
                 for i,page in enumerate(doc,1):
+                    verify_slide(page,slides,i,log)
                     img=page.get_pixmap(dpi=115,alpha=False)
                     if img.is_unicolor:log['issues'].append('Uniform slide '+str(i))
                     target=out/f'page-{i:02d}.png'

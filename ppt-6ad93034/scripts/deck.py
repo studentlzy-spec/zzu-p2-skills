@@ -185,6 +185,56 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
         if nt: slide.notes_slide.notes_text_frame.text = nt
         pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev})
     return pages
+def apply_replacements(slide, rules, dev, changes, slide_no, patch_names):
+    if not isinstance(rules, list):
+        dev.append("replacements is not a list"); return
+    seen = set()
+    for k, r in enumerate(rules, 1):
+        tag = "replacement %d" % k
+        if not isinstance(r, dict):
+            dev.append(tag + " is not an object"); continue
+        sid, before, after = r.get("shape_id"), r.get("before"), r.get("after")
+        if sid is None or before is None or after is None:
+            dev.append(tag + " needs shape_id, before and after"); continue
+        if isinstance(sid, bool) or not isinstance(sid, int):
+            dev.append(tag + ": shape_id must be an integer"); continue
+        if not isinstance(before, str) or not before:
+            dev.append(tag + ": before must be a non-empty string"); continue
+        if not isinstance(after, str) or any(c in after for c in "\r\n\v"):
+            dev.append(tag + ": after must be a single-line string"); continue
+        key = (sid, before)
+        if key in seen:
+            dev.append(tag + ": duplicate shape_id/before selector %r" % before); continue
+        seen.add(key)
+        found = [s for s in slide.shapes if getattr(s, "shape_id", None) == sid]
+        if not found:
+            dev.append(tag + ": no top-level shape with id %d" % sid); continue
+        if len(found) > 1:
+            dev.append(tag + ": shape id %d is ambiguous (%d matches)" % (sid, len(found))); continue
+        sh = found[0]
+        if not getattr(sh, "has_text_frame", False):
+            dev.append(tag + ": shape id %d has no text frame" % sid); continue
+        if sh.name in patch_names:
+            dev.append(tag + ": conflicts with named patch on %s; edit that shape with one method only" % sh.name); continue
+        hits, run_total, para_total = [], 0, 0
+        for pi, p in enumerate(sh.text_frame.paragraphs):
+            para_total += p.text.count(before)
+            for ri, run in enumerate(p.runs):
+                c = run.text.count(before)
+                if c: hits.append((pi, ri, c)); run_total += c
+        if para_total == 0:
+            dev.append(tag + ": text not found in shape id %d (%s)" % (sid, sh.name)); continue
+        if run_total == 0:
+            dev.append(tag + ": match spans multiple runs in shape id %d; shorten before to one run's text" % sid); continue
+        if run_total > 1 or para_total > run_total or len(hits) != 1 or hits[0][2] != 1:
+            dev.append(tag + ": ambiguous match (%d in runs, %d in paragraphs) in shape id %d; make before unique" % (run_total, para_total, sid)); continue
+        pi, ri, _ = hits[0]
+        run = sh.text_frame.paragraphs[pi].runs[ri]
+        pos, old = run.text.find(before), run.text
+        run.text = old[:pos] + after + old[pos + len(before):]
+        changes.append(dict(slide=slide_no, shape_id=sid, name=sh.name, paragraph=pi, run=ri,
+                            before=before, after=after, run_before=old, run_after=run.text))
+
 def build_edit(prs, slides, audit):
     mapping = {}
     for j, sp in enumerate(slides):
@@ -216,6 +266,9 @@ def build_edit(prs, slides, audit):
                         dev.append("multiple formatted runs in "+name+" — review manually")
                         continue
                     audit.setdefault("changes",[]).append(dict(slide=i+1,name=name,before=before,after=tf.text))
+            if sp.get("replacements") is not None:
+                names = set(patch) if isinstance(patch, dict) else set()
+                apply_replacements(slide, sp.get("replacements"), dev, audit.setdefault("changes", []), i + 1, names)
             nt = notes_for(sp, "edit") if sp.get("notes") else ""
             if nt: slide.notes_slide.notes_text_frame.text = nt
         rec = page_record(prs, slide, i + 1, as_int((sp or {}).get("seconds")), sp)

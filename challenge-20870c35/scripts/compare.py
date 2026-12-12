@@ -2,11 +2,16 @@
 from pptx import Presentation
 from pathlib import Path
 from hashlib import sha256
-import json,sys,zipfile
+import json,sys
 
-def assets(path):
-    with zipfile.ZipFile(path) as z:
-        return {n:sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith("ppt/theme/") and n.endswith(".xml")}
+def assets(prs):
+    # Follow each slide master to its own theme. Adding the first presenter
+    # note may create a separate notes master and an unrelated theme part.
+    return {str(master.part.partname): sorted(
+                (str(link.target_part.partname),sha256(link.target_part.blob).hexdigest())
+                for link in master.part.rels.values()
+                if link.reltype.endswith("/theme") and not link.is_external)
+            for master in prs.slide_masters}
 
 def inventory(slide):
     rows={}
@@ -31,7 +36,7 @@ def compare(plan,folder):
     issues=[]
     pages=[]
     if sample:
-        if assets(template)!=assets(out):issues.append('Theme bytes differ. Check the affected master.')
+        if assets(sample)!=assets(result):issues.append('Theme bytes differ. Check the affected master.')
         if (sample.slide_width,sample.slide_height)!=(result.slide_width,result.slide_height):issues.append("Slide dimensions changed")
     if len(result.slides)!=p["count"]:issues.append('Count mismatch')
     for i,slide in enumerate(result.slides,1):

@@ -1,5 +1,9 @@
 # 执行与验收
 
+## 本版复核
+
+给 `comparison` 写明运算、差值、同一单位和出处。对照 `summary-audit.json` 的 stated 与 computed。只有该结构化差值可自动检查，标题、正文和因果解释要单独复核。
+
 ## 可选的双条图
 
 对照 examples/summary.json，用 `python3 scripts/summary.py /app/work/summary.json /app/work/draft` 生成 summary.svg 和 summary-audit.json。填写问题、方法、度量、单位、两条同口径数值、结论、边界及定位。结论必须复算。若没有适合的数据，用有图例和依据的原生 SVG 自行编排，不能引入示例数字。

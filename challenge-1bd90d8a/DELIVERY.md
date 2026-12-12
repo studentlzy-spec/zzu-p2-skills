@@ -1,5 +1,9 @@
 # 执行与验收
 
+## 本版复核
+
+若 NA 是地名或类别代码，指定 `x_type` 为 `categorical`。若坐标是连续测量，先检查单位与 `mapping`，再按 `exclusions` 回查原始行。
+
 ## Chart specification
 
 

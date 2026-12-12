@@ -2,6 +2,13 @@
 import json,sys
 from pathlib import Path
 
+def ref_links(ref,evidence):
+    items = evidence if isinstance(evidence,list) else [evidence]
+    ref = ref.strip()
+    return any(isinstance(v,str) and (v.strip() == ref or
+               (v.strip().startswith(ref) and v.strip()[len(ref):len(ref)+1] in (',','，',':','：',' ','/','(', '（')))
+               for v in items)
+
 def audit(plan,out):
     p=json.loads(plan.read_text(encoding="utf8"))
     pages=p["slides"]
@@ -21,8 +28,20 @@ def audit(plan,out):
     if total!=p["seconds"]:problems.append(f"Revise the page budget by {p['seconds']-total} seconds")
     questions=p.get('questions',[])
     if not questions:problems.append('No audience questions prepared')
-    for q in questions:
-        if not all(q.get(k) for k in ("question","answer","page","ref")) or q["page"] not in range(1,len(pages)+1):problems.append("Unanchored Q&A")
+    if not isinstance(questions,list):
+        problems.append("questions must be a list")
+        questions=[]
+    for qi,q in enumerate(questions,1):
+        if not isinstance(q,dict):
+            problems.append(f"Question {qi} must be an object");continue
+        if not str(q.get("question") or "").strip() or not str(q.get("answer") or "").strip():
+            problems.append(f"Question {qi} missing question or answer");continue
+        page=q.get("page")
+        if type(page)!=int or not 1<=page<=len(pages):
+            problems.append(f"Question {qi} page {page!r} is not a 1-based page in plan");continue
+        ref=q.get("ref")
+        if not isinstance(ref,str) or not ref.strip() or not ref_links(ref,pages[page-1].get("evidence")):
+            problems.append(f"Question {qi} ref {ref!r} is not linked to evidence on page {page}")
     rec=dict(status='partial' if problems else 'ok',issues=problems,audience=p.get("audience"),goal=p.get("goal"),timeline=timeline,questions=questions,seconds=total)
     out.mkdir(exist_ok=True,parents=True)
     (out/"rehearsal.json").write_text(json.dumps(rec,indent=2,ensure_ascii=False),encoding='utf8')

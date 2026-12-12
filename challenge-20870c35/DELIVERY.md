@@ -1,5 +1,11 @@
 # 执行与验收
 
+## 本版复核
+
+实际渲染后，打开 `render-audit.json` 逐页核对尺寸、可提取正文、表格与 `unmatched`。如有缺字或串页，按页号与 shape_id 修正并重新渲染。连字、转曲和复杂排版可能使抽取不完整。图表、图片、视觉层叠及无文本页需逐页查看 PNG，不能仅凭页数确认文件相符。
+
+`rehearse.py` 按总秒数和页码核对，`deck.py build` 将计划写入备注。逐页试讲时对照 `rehearsal.json` 中的时间线。这个预算不代表真实语速。
+
 ## 从原始 PDF 复核证据
 
 PDF 有文字层时，用 `python3 scripts/locate.py /input/source.pdf /app/work/ledger.json /app/work/bounds`。ledger 是数组，单行格式为 `{"page":2,"quote":"短原文","claim":"页级陈述","target":"slide 2","clip":[50,80,370,310]}`。物理页码从 1 计，clip 可选，以 PDF 点为单位。检查 source-audit.json 和裁图是否保留标尺、图注及分组。扫描页、错行和多处命中要回原页目检，匹配文本不能证明论断。
@@ -15,6 +21,7 @@ python3 scripts/deck.py inspect /input/template.pptx
 python3 scripts/deck.py inspect /input/source.pptx
 python3 scripts/deck.py build /app/work/plan.json /app/output
 python3 scripts/compare.py /app/work/plan.json /app/output
+python3 scripts/pages.py /app/work/plan.json /app/output
 python3 scripts/proof.py /app/output/talk.pptx /app/output
 ```
 
@@ -33,7 +40,7 @@ python3 scripts/proof.py /app/output/talk.pptx /app/output
 完成后在 /app/work/report.json 写 本案实际结果。`files` 从题面要求的角色名映射到 /app/output 内的相对路径，列出源图或 PPTX、PDF、所有 PNG 和相关审计 JSON。字段值要求对象或列表时，另在 `fields` 中按约定类型填写，避免与简单文件名角色冲突。保留每项无法确认的内容。visual_review 必须来自实际查看；无预览就写空并在 issues 中说明。
 
 ```json
-{"kind":"slides","summary":"本次实际交付内容","files":{"editable_deck":"talk.pptx","preview":"page-01.png","pdf":"talk.pdf","audit":"deck-audit.json"},"fields":{},"sources":["文件名和具体位置"],"evidence":[{"target":"图元 ID 或页码","ref":"原文定位及核对结果"}],"change_record":["对象、改动前后、依据与版本"],"uncertainty":[],"visual_review":["逐项填写实际观察"],"issues":[]}
+{"kind":"slides","summary":"本次实际交付内容","files":{"editable_deck":"talk.pptx","previews":["page-01.png"],"page_mapping":"pages.json","pdf":"talk.pdf","audit":"deck-audit.json"},"fields":{},"sources":["文件名和具体位置"],"evidence":[{"target":"图元 ID 或页码","ref":"原文定位及核对结果"}],"change_record":["对象、改动前后、依据与版本"],"uncertainty":[],"visual_review":["逐项填写实际观察"],"issues":[]}
 ```
 
 ```sh

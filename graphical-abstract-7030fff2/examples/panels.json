@@ -1,0 +1,32 @@
+{
+  "question": "What changed between two document reviews?",
+  "method": "Two timed readings of the same example document.",
+  "claim": "The second review took two fewer minutes.",
+  "boundary": "One pair cannot establish a general improvement.",
+  "refs": {
+    "question": "Demo brief",
+    "method": "Demo design",
+    "claim": "Rows A and B",
+    "boundary": "Demo design"
+  },
+  "panels": [
+    {
+      "id": "first",
+      "title": "First review",
+      "finding": "The timer started when the file opened.",
+      "detail": "Synthetic example",
+      "value": "8",
+      "unit": "min",
+      "ref": "Row A"
+    },
+    {
+      "id": "second",
+      "title": "Second review",
+      "finding": "The same timing rule was used.",
+      "detail": "Synthetic example",
+      "value": "6",
+      "unit": "min",
+      "ref": "Row B"
+    }
+  ]
+}

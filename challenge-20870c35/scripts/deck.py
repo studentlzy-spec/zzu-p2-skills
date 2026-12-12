@@ -27,6 +27,14 @@ def as_int(v, d=0):
     try: return int(v or d)
     except (TypeError, ValueError): return d
 def as_list(v): return [] if not v else (v if isinstance(v, list) else [v])
+def is_page(v, n): return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= n
+def ref_links(ref,evidence):
+    items = evidence if isinstance(evidence,list) else [evidence]
+    ref = ref.strip()
+    return any(isinstance(v,str) and (v.strip() == ref or
+               (v.strip().startswith(ref) and v.strip()[len(ref):len(ref)+1] in (',','，',':','：',' ','/','(', '（')))
+               for v in items)
+
 def ptype(sh):
     t = sh.placeholder_format.type
     if t is None: return None
@@ -79,14 +87,24 @@ def add_picture(slide, path, box):
     w, h = int(iw * scale), int(ih * scale)
     left, top = int(box[0] + (bw - w) / 2), int(box[1] + (bh - h) / 2)
     return slide.shapes.add_picture(str(path), Emu(left), Emu(top), Emu(w), Emu(h))
-def notes_for(sp, mode, src=None):
+def notes_for(sp, mode, src=None, qa=None):
     parts = []
     if sp.get("notes"): parts.append(str(sp["notes"]))
     ev = as_list(sp.get("evidence"))
     if ev: parts.append("Evidence: " + "; ".join(map(str, ev)))
     if sp.get("limit"): parts.append("Limitations: " + str(sp["limit"]))
+    if mode in ("new", "adapt"):
+        if sp.get("takeaway"): parts.append("Takeaway: " + str(sp["takeaway"]))
+        if sp.get("transition"): parts.append("Transition: " + str(sp["transition"]))
+        for q in qa or []:
+            line = "Q&A: " + str(q["question"]) + " | A: " + str(q["answer"])
+            if q.get("ref") not in (None, ""): line += " | Ref: " + str(q["ref"])
+            parts.append(line)
     if mode == "adapt" and src: parts.append("Source: slide %s" % src)
-    return "\n".join(parts)
+    seen, out = set(), []
+    for p in parts:
+        if p not in seen: seen.add(p); out.append(p)
+    return "\n".join(out)
 def overflow(slide, sw, sh):
     bad = []
     for s in shapes(slide.shapes):
@@ -140,7 +158,7 @@ def cmd_inspect(path):
                               "layout": s.slide_layout.name, "texts": texts(s), "notes": notes_of(s),
                               "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),**geo(sh)) for sh in shapes(s.shapes)]})
     print(json.dumps(out, ensure_ascii=False, indent=2))
-def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
+def build_pages(prs, slides, mode, base_dir, old, reasons, missing, qmap=None):
     sw, sh = int(prs.slide_width), int(prs.slide_height)
     pages = []
     for i, sp in enumerate(slides):
@@ -181,7 +199,7 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
             else:
                 top = min(int(fig.top + fig.height + Inches(0.08)), sh - Inches(0.42))
                 add_box(slide, int(fig.left), top, int(fig.width), Inches(0.35)).text_frame.text = str(sp["caption"])
-        nt = notes_for(sp, mode, src)
+        nt = notes_for(sp, mode, src, (qmap or {}).get(i + 1))
         if nt: slide.notes_slide.notes_text_frame.text = nt
         pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev})
     return pages
@@ -246,6 +264,24 @@ def cmd_build(plan_path, outdir):
                       "time_seconds": {"planned": plan.get("seconds"), "slide_total": 0}})
         if plan.get("count") is not None and plan["count"] != len(slides):
             audit["reasons"].append("plan.count %r != %d slide entries" % (plan["count"], len(slides)))
+        qmap = {}
+        if mode in ("new", "adapt"):
+            questions=plan.get("questions",[])
+            if not isinstance(questions,list):
+                audit["reasons"].append("questions must be a list")
+                questions=[]
+            for qi, q in enumerate(questions, 1):
+                if not isinstance(q, dict):
+                    audit["reasons"].append("question %d: not an object" % qi); continue
+                if not str(q.get("question") or "").strip() or not str(q.get("answer") or "").strip():
+                    audit["reasons"].append("question %d: missing question or answer" % qi); continue
+                pg = q.get("page")
+                if not is_page(pg, len(slides)):
+                    audit["reasons"].append("question %d: page %r is not a 1-based slide number in this plan" % (qi, pg)); continue
+                ref = q.get("ref")
+                if not isinstance(ref,str) or not ref.strip() or not ref_links(ref, slides[pg - 1].get("evidence")):
+                    audit["reasons"].append("question %d: ref %r does not match evidence on page %d" % (qi, ref, pg)); continue
+                qmap.setdefault(pg, []).append(q)
         base = src if mode == "edit" else (tpl or src)
         for p in (base, src):
             if p is not None and (out_file.resolve()==p.resolve() or (out_file.exists() and out_file.samefile(p))):
@@ -262,7 +298,7 @@ def cmd_build(plan_path, outdir):
         else:
             old = [texts(s) for s in Presentation(str(src)).slides] if mode == "adapt" else []
             strip_slides(prs)
-            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"])
+            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"], qmap)
             total = 0
             for i, p in enumerate(pages):
                 old_texts = old[p["plan"]["source_slide"] - 1] if mode == "adapt" else None

@@ -120,24 +120,39 @@ def make(spec,out):
             issues.append('Route manually '+e['id'])
             continue
         routes[e['id']]=pts
-        mark(add(paths,'g',id='edge-'+e['id'],data_ref=e.get('ref','')),pts,e['kind'])
+        layer=add(paths,'g',id='edge-'+e['id'],data_ref=e.get('ref',''),data_src=a,data_dst=b,data_kind=e['kind'])
+        mark(layer,pts,e['kind'])
         if e['kind'] not in spec.get('legend',{}):issues.append("Missing legend "+e['kind'])
     for key,n in nodes.items():
         x,y,w,h=n['box']
         if x<12 or y<65 or w<30 or h<30 or x+w>W-12 or y+h>H-54:issues.append('Bounds '+key)
         item=add(root,'g',id='node-'+key,data_ref=n.get('ref',''))
-        add(item,'rect',x=x,y=y,width=w,height=h,rx=8,fill=n.get('fill','#edf5f6'),stroke='#326776',stroke_width=1.6)
+        add(item,'rect',id='box-'+key,x=x,y=y,width=w,height=h,rx=8,fill=n.get('fill','#edf5f6'),stroke='#326776',stroke_width=1.6)
         lines=n['label'].splitlines()
         if len(lines)*23>h-8 or any(textwidth(v,18)>w-16 for v in lines):issues.append('Fit '+key)
         for j,s in enumerate(lines):
             label(item,x+(w-textwidth(s,18))/2,y+h/2+6+(j-(len(lines)-1)/2)*23,s,id='label-'+key+'-'+str(j))
     x=26
     for kind,s in spec.get('legend',{}).items():
-        mark(root,[(x,H-29),(x+38,H-29)],kind)
-        label(root,x+49,H-24,s,16)
+        sample=add(root,'g',id='legend-'+kind,data_kind=kind)
+        mark(sample,[(x,H-29),(x+38,H-29)],kind)
+        label(sample,x+49,H-24,s,16,id='legend-text-'+kind)
         x+=textwidth(s,16)+86
     if x-20>W:issues.append('Legend width')
+    # A ledger from the input is available for independent comparison after editing.
+    ledger=[]
+    for key,n in nodes.items():
+        ledger.append(dict(id='box-'+key,ref=n.get("ref"),parent='node-'+key,attrs={'fill':n.get("fill","#edf5f6")}))
+        for j,t in enumerate(n["label"].splitlines()):
+            ledger.append(dict(id=f'label-{key}-{j}',ref=n.get('ref'),parent='node-'+key,text=t))
+    for edge in spec['edges']:
+        kind=edge['kind']
+        ledger.append(dict(id='edge-'+edge['id'],ref=edge.get('ref'),parent='paths',
+                          attrs={'data-src':edge['src'],'data-dst':edge['dst'],'data-kind':kind}))
+        if kind in spec.get('legend',{}):
+            ledger.append(dict(id='legend-text-'+kind,ref=edge.get('ref'),text=spec['legend'][kind]))
     out.mkdir(exist_ok=True,parents=True)
+    (out/'links.json').write_text(json.dumps(ledger,ensure_ascii=False,indent=2),encoding='utf8')
     E.ElementTree(root).write(out/'scene.svg',encoding='utf-8',xml_declaration=True)
     report=dict(status='partial' if issues else 'ok',issues=issues,refs=refs,routes=routes,svg_sha256=hashlib.sha256((out/'scene.svg').read_bytes()).hexdigest())
     (out/'scene-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')

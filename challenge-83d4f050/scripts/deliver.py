@@ -9,7 +9,9 @@ class DeliverError(Exception): pass
 TEXT_TAGS = {"text", "tspan", "textPath", "title", "desc"}
 BAD_ATTRS = {"src", "action", "formaction", "xml:base", "base"}
 CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
-URL = re.compile(r"url\(\s*#[A-Za-z_][\w:.-]*\s*\)", re.I)
+URL = re.compile(r"""url\(\s*(['"]?)#[A-Za-z_][\w:.-]*\1\s*\)""", re.I)
+# Local reference target inside url(...) values, optionally quoted with " or '.
+REF_RE = re.compile(r"url\(\s*(['\"]?)\s*#([^)\"'\s]+)\s*\1\s*\)", re.I)
 
 
 def fail(msg): raise DeliverError(msg)
@@ -93,10 +95,88 @@ def prepare_edits(root, changes):
         if not edits:
             fail("change %s has no text or attrs" % cid)
         prepared.append((cid, el, edits))
-    for _, el, edits in prepared:
-        if "text" in edits: el.text = edits["text"]
-        for key, val in edits.get("attrs", {}).items(): el.set(key, val)
-    return [cid for cid, _, _ in prepared]
+    log = []
+    for cid, el, edits in prepared:
+        before, after = {}, {}
+        if "text" in edits:
+            before["text"] = el.text
+            after["text"] = edits["text"]
+            el.text = edits["text"]
+        for key, val in edits.get("attrs", {}).items():
+            before[key] = el.get(key)  # None when the attribute was previously absent
+            after[key] = val
+            el.set(key, val)
+        log.append({"id": cid, "before": before, "after": after})
+    return [cid for cid, _, _ in prepared], log
+
+
+def collect_ids(root):
+    counts, empty = {}, []
+    for el in root.iter():
+        if not isinstance(el.tag, str) or "id" not in el.attrib:
+            continue
+        value = el.attrib["id"]
+        if not value.strip():
+            empty.append(el)
+        else:
+            counts[value] = counts.get(value, 0) + 1
+    return counts, empty
+
+
+def element_owner(el):
+    eid = el.get("id")
+    if eid:
+        return eid
+    parts, cur = [], el
+    while cur is not None and isinstance(cur.tag, str):
+        tag = local(cur.tag); parent = cur.getparent()
+        if parent is None:
+            index = 1
+        else:
+            siblings = [c for c in parent if isinstance(c.tag, str) and local(c.tag) == tag]
+            index = siblings.index(cur) + 1
+        parts.append("%s[%d]" % (tag, index)); cur = parent
+    return "/" + "/".join(reversed(parts))
+
+
+def validate_references(root):
+    counts, empty = collect_ids(root)
+    refs = []
+    for el in root.iter():
+        if not isinstance(el.tag, str):
+            continue
+        for key, val in el.attrib.items():
+            name = local(key); text = str(val)
+            if name == "href":
+                target = text.strip()
+                if target.startswith("#"):
+                    refs.append((el, name, target))
+            for m in REF_RE.finditer(text):
+                refs.append((el, name, "#" + m.group(2)))
+        if local(el.tag) == "style" and el.text:
+            for m in REF_RE.finditer(el.text):
+                refs.append((el, "style", "#" + m.group(2)))
+    items, issues, resolved = [], [], True
+    for el, name, target in refs:
+        tid = target[1:]
+        if tid not in counts:
+            state = "missing"
+        elif counts[tid] > 1:
+            state = "ambiguous"
+        else:
+            state = "ok"
+        if state != "ok":
+            resolved = False
+            issues.append({"owner": element_owner(el), "attribute": name, "target": target, "reason": state})
+        items.append({"owner": element_owner(el), "attribute": name, "target": target, "state": state, "resolved": state == "ok"})
+    for eid, count in sorted(counts.items()):
+        if count > 1:
+            resolved = False
+            issues.append({"owner": eid, "attribute": "id", "reason": "duplicate", "count": count})
+    for el in empty:
+        resolved = False
+        issues.append({"owner": element_owner(el), "attribute": "id", "reason": "empty"})
+    return {"resolved": resolved, "items": items}, issues
 
 
 def length_px(value):
@@ -231,7 +311,7 @@ def main(argv=None):
         if local(tree.getroot().tag)!="svg": fail("SVG root required")
         try: changes = json.loads(Path(args.edits).read_text(encoding="utf-8")) if args.edits else []
         except Exception as exc: fail("cannot read changes JSON: %s" % exc)
-        applied = prepare_edits(tree.getroot(), changes)
+        applied, change_log = prepare_edits(tree.getroot(), changes)
         width_px, height_px = dimensions(tree.getroot())
         png_w, png_h = round(width_px * args.dpi / 96), round(height_px * args.dpi / 96)
         pt_w, pt_h = width_px * 72 / 96, height_px * 72 / 96
@@ -242,14 +322,15 @@ def main(argv=None):
         svg_bytes = etree.tostring(tree, xml_declaration=True, encoding="UTF-8", doctype=tree.docinfo.doctype or None)
         write_bytes(out_svg, svg_bytes); svg_bytes = out_svg.read_bytes()
         out_tree = parse(svg_bytes); validate_tree(out_tree.getroot()); fonts = collect_fonts(out_tree.getroot())
-        notes, issues = [], []; png, pdf = export(svg_bytes, out_svg, png_w, png_h, pt_w, pt_h, args.dpi, issues, notes)
+        references, ref_issues = validate_references(out_tree.getroot())
+        notes, issues = [], list(ref_issues); png, pdf = export(svg_bytes, out_svg, png_w, png_h, pt_w, pt_h, args.dpi, issues, notes)
         png_info, pdf_info = check_exports(png, pdf, png_w, png_h, pt_w, pt_h, args.dpi, notes, issues)
         status = "ok" if png and pdf and not issues else "partial"
         audit = {"files": {"svg": str(out_svg), "png": str(png) if png else None, "pdf": str(pdf) if pdf else None, "audit": str(targets[3])},
                  "status": status, "notes": notes, "sha256": {"input": hashlib.sha256(raw).hexdigest(), "output": hashlib.sha256(svg_bytes).hexdigest()},
                  "dimensions": {"svg_px": [round(width_px, 3), round(height_px, 3)], "svg_pt": [round(pt_w, 3), round(pt_h, 3)],
                                 "target_png_px": [png_w, png_h], "png": png_info, "pdf": pdf_info},
-                 "applied_ids": applied, "fonts": fonts, "issues": issues}
+                 "applied_ids": applied, "changes": change_log, "references": references, "fonts": fonts, "issues": issues}
         write_bytes(targets[3], (json.dumps(audit, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         print(json.dumps({"status": status, "svg": str(out_svg), "png": audit["files"]["png"], "pdf": audit["files"]["pdf"], "issues": issues}, ensure_ascii=False))
         return 0 if status == "ok" else 1

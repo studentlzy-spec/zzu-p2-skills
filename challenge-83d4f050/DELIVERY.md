@@ -1,6 +1,12 @@
 # 执行与验收
 
+## 本版复核
+
+查看审计的 `references.items`，核实相关图元在源文件中存在且唯一。`changes` 可用于追溯。复杂 CSS、渲染器差异和语义正确性仍要人工检查。
+
 ## 可选矩形布局
+
+`scene.py` 同时写出 `links.json`，按输入中的引用、显示名、颜色、连线端点和图例生成预期清单。逐项对照原始材料修正后可作为 `bindings.py` 第二个参数。生成清单不证明原始语义正确。
 
 `python3 scripts/scene.py /app/work/scene.json /app/work/draft` 得到 scene.svg 和 scene-audit.json。参照 examples/scene.json，为每个节点提供稳定 id、label、box（左上 x、y、宽、高）和 ref，边有独立 id、src、dst、kind、ref。顶部留 70 px，底部留 65 px，节点间留 40 px。plain 线、arrow 箭头、stop 端线及 dashed 虚线箭头须在 legend 由来源定义，不能擅自赋予语义。脚本从四侧端口搜索绕开其他矩形的折线。对无路、回环、拥挤或端口必须准确对齐的图形，调整布局或直接按原图坐标编辑 SVG，再运行 deliver.py。
 
