@@ -1,0 +1,18 @@
+{
+  "csv": "demo.csv",
+  "x": "month",
+  "xlabel": "Month",
+  "ylabel": "Tasks completed",
+  "series": [
+    {
+      "y": "completed",
+      "label": "Team A",
+      "error": "sd",
+      "error_type": "sd"
+    }
+  ],
+  "kind": "line",
+  "title": "Synthetic demo: monthly task throughput",
+  "yscale": "linear",
+  "dpi": 120
+}
