@@ -2,16 +2,21 @@
 from pptx import Presentation
 from pathlib import Path
 from hashlib import sha256
-import json,sys
+import json,sys,zipfile
 
-def assets(prs):
-    # Follow each slide master to its own theme. Adding the first presenter
-    # note may create a separate notes master and an unrelated theme part.
-    return {str(master.part.partname): sorted(
-                (str(link.target_part.partname),sha256(link.target_part.blob).hexdigest())
-                for link in master.part.rels.values()
-                if link.reltype.endswith("/theme") and not link.is_external)
-            for master in prs.slide_masters}
+def assets(path):
+    from lxml import etree
+    import posixpath
+    # Notes may legitimately bring a separate theme. Follow every slide master.
+    themes={}
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            if not n.startswith('ppt/slideMasters/_rels/') or not n.endswith('.xml.rels'): continue
+            for rel in etree.fromstring(z.read(n)):
+                if rel.get('Type','').endswith('/theme'):
+                    target=posixpath.normpath(posixpath.join('ppt/slideMasters',rel.get('Target'))).lstrip('/')
+                    themes[n]=(target,sha256(z.read(target)).hexdigest())
+    return themes
 
 def inventory(slide):
     rows={}
@@ -36,7 +41,7 @@ def compare(plan,folder):
     issues=[]
     pages=[]
     if sample:
-        if assets(sample)!=assets(result):issues.append('Theme bytes differ. Check the affected master.')
+        if assets(template)!=assets(out):issues.append('Theme bytes differ. Check the affected master.')
         if (sample.slide_width,sample.slide_height)!=(result.slide_width,result.slide_height):issues.append("Slide dimensions changed")
     if len(result.slides)!=p["count"]:issues.append('Count mismatch')
     for i,slide in enumerate(result.slides,1):
@@ -48,6 +53,13 @@ def compare(plan,folder):
         if expected is not None and (expected.name,str(expected.part.partname),str(expected.slide_master.part.partname))!=(layout.name,str(layout.part.partname),str(layout.slide_master.part.partname)):
             issues.append(f"Page {i} master/layout differs")
         new=inventory(slide)
+        if row.get("figure"):
+            path=(plan.parent/row["figure"]).resolve()
+            digest=sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+            if digest is None or digest not in [x.get("image") for x in new.values()]:
+                issues.append(f'Page {i}: panel missing or different from the supplied image')
+            if row.get("image_sha256") and row["image_sha256"]!=digest:
+                issues.append(f'Page {i}: original panel digest mismatch')
         orig=inventory(before) if before is not None else {}
         delta={k:dict(before=orig.get(k),after=new.get(k)) for k in sorted(set(orig)|set(new)) if orig.get(k)!=new.get(k)}
         if mode=="edit":
@@ -64,13 +76,6 @@ def compare(plan,folder):
             for kind in ("chart","image"):
                 n=sum(kind in rec for rec in orig.values())-sum(kind in rec for rec in new.values())
                 if n>0 and not row.get("deviation"):issues.append(f"Page {i} lost {n} {kind}(s). Replace or document.")
-        if mode!="edit" and row.get("figure"):
-            file=plan.parent/row["figure"]
-            digest=sha256(file.read_bytes()).hexdigest() if file.is_file() else None
-            if not digest or not any(v.get("image")==digest for v in new.values()):
-                issues.append(f"Page {i} does not contain the planned image bytes")
-            if "image_sha256" in row and row["image_sha256"]!=digest:
-                issues.append(f"Page {i} image differs from the extracted evidence")
         pages.append(dict(page=i,source_slide=idx,layout=str(layout.part.partname),master=str(layout.slide_master.part.partname),shape_delta=delta,deviation=row.get("deviation")))
     report=dict(status="partial" if issues else "ok",issues=issues,pages=pages,scope="Top-level shape attributes, theme, IDs, image/chart digests and layout links. Inspect groups, animations and formatting visually.")
     (folder/"comparison.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")

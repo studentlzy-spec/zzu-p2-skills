@@ -36,7 +36,7 @@ def verify(t):
     doc['slides'][0]['image_sha256']="0"*64
     invoke("compare",put(t/'stale.json',doc),t/'deck',code=1)
     invoke("compare",t/'plan.json',t/'deck',code=0)
-    row['quote']='Missing caption' 
+    row['quote']='Missing caption'
     invoke('locate',t/'source.pdf',put(t/'wrong.json',[row]),t/'wrong',code=1)
     assert not get(t/'wrong/source-audit.json')['evidence'][0].get('image')
 if __name__=="__main__":

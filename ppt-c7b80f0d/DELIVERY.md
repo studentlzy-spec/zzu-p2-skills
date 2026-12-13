@@ -1,10 +1,8 @@
+# 推荐入口
+
+读 SKILL.md 后使用 scripts/paper.py。以下逐步调用供定位异常或改动已有演示时使用。图像默认小于等于单个版式占位区域。body_idx、figure_idx 分别指定模板内的正文、图像占位符编号。若只有一个内容区，可按 text_fraction 设文字占比，默认 0.42。图注字号 caption_pt 按工单要求确定。对并列子图，逐一登记 anchors、图号和页码，保留分辨率与坐标，先制作带独立面板标识的组合图并用 figure 传入，不再设 clip。需要独立可编辑图片或表格时在工作区扩展 deck.py，保留原始母版与独立对象，逐一对照。通过 PowerPoint 或 LibreOffice 查看真实输出。不要用修订前的 PDF 代替当前演示。
+
 # 执行与验收
-
-## 本版复核
-
-实际渲染后，打开 `render-audit.json` 逐页核对尺寸、可提取正文、表格与 `unmatched`。如有缺字或串页，按页号与 shape_id 修正并重新渲染。连字、转曲和复杂排版可能使抽取不完整。图表、图片、视觉层叠及无文本页需逐页查看 PNG，不能仅凭页数确认文件相符。
-
-将 `source-audit.json` 的有效面板路径写入 `figure`，复制 `image_sha256`，运行 `compare.py`。唯一文字命中和非单色裁图都不能证明图文对应，需回原页确认标尺、图例和结论。
 
 ## 从原始 PDF 复核证据
 
@@ -17,7 +15,6 @@ python3 scripts/deck.py inspect /input/template.pptx
 python3 scripts/deck.py inspect /input/source.pptx
 python3 scripts/deck.py build /app/work/plan.json /app/output
 python3 scripts/compare.py /app/work/plan.json /app/output
-python3 scripts/pages.py /app/work/plan.json /app/output
 python3 scripts/proof.py /app/output/talk.pptx /app/output
 ```
 
@@ -36,7 +33,7 @@ python3 scripts/proof.py /app/output/talk.pptx /app/output
 完成后在 /app/work/report.json 写 本案实际结果。`files` 从题面要求的角色名映射到 /app/output 内的相对路径，列出源图或 PPTX、PDF、所有 PNG 和相关审计 JSON。字段值要求对象或列表时，另在 `fields` 中按约定类型填写，避免与简单文件名角色冲突。保留每项无法确认的内容。visual_review 必须来自实际查看；无预览就写空并在 issues 中说明。
 
 ```json
-{"kind":"slides","summary":"本次实际交付内容","files":{"editable_deck":"talk.pptx","previews":["page-01.png"],"page_mapping":"pages.json","pdf":"talk.pdf","audit":"deck-audit.json"},"fields":{},"sources":["文件名和具体位置"],"evidence":[{"target":"图元 ID 或页码","ref":"原文定位及核对结果"}],"change_record":["对象、改动前后、依据与版本"],"uncertainty":[],"visual_review":["逐项填写实际观察"],"issues":[]}
+{"kind":"slides","summary":"本次实际交付内容","files":{"editable_deck":"talk.pptx","preview":"page-01.png","pdf":"talk.pdf","audit":"deck-audit.json"},"fields":{},"sources":["文件名和具体位置"],"evidence":[{"target":"图元 ID 或页码","ref":"原文定位及核对结果"}],"change_record":["对象、改动前后、依据与版本"],"uncertainty":[],"visual_review":["逐项填写实际观察"],"issues":[]}
 ```
 
 ```sh

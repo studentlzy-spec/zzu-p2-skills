@@ -2,7 +2,7 @@
 
 完整阅读源文，逐页关联论点、图表编号、单位和页码。核对图注后裁切必要的面板。导出件里的图号和讲稿可回到原文，避免把背景引文当成本研究的发现。
 
-独立工具包 1.1。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。幻灯片渲染需可执行的 LibreOffice，或从同一文件实际导出的 PDF。 仅用于非敏感材料。
+独立工具包 3.0。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。幻灯片渲染需可执行的 LibreOffice，或从同一文件实际导出的 PDF。 仅用于非敏感材料。
 
 ## 最小调用
 
@@ -20,16 +20,16 @@ python3 scripts/proof.py demo/out/talk.pptx demo/out
 
 读 SKILL.md、DELIVERY.md。仅依据实际输入和目标格式，替换示例参数。审计文件会记录程序能够检查的部分，原始数据、语义和科学结论需独立复核。输入不符时先核对路径、列或对象名、单位和图层，缺依赖时保留可编辑成果并明示限制。若需维护，改动后重新运行同一示例并比较导出与审计文件。
 
-## 1.1 复测 · 从原页到成稿核对证据
+## 实际论文入口
 
-将 `source-audit.json` 的有效面板路径写入 `figure`，复制 `image_sha256`，运行 `compare.py`。唯一文字命中和非单色裁图都不能证明图文对应，需回原页确认标尺、图例和结论。
+在具有 PyMuPDF、python-pptx、Pillow 与 LibreOffice 的环境运行。素材路径相对于计划文件或使用绝对路径。仅清点与裁图使用真实材料。read 生成物理页索引与文本，不重建科学内容。运行示例中的论文、模板与工单请替换成实际文件。
 
-在本目录运行 `python3 examples/verify.py`。它在临时目录生成合成输入，调用实际脚本并重开产物。退出码 0 且末行出现 PASS 表示样例通过。此命令仅供维护与自检。
+```sh
+python3 scripts/paper.py read ./input/paper.pdf --work ./work
+python3 scripts/deck.py inspect ./input/template.pptx
+python3 scripts/paper.py run ./work/plan.json --work ./work --case ./input/case.json --out ./out
+```
 
-同页同一段图注，分别用空白区域、有内容区域和错误引文测试。旧版接受空白图。新版仅导出有内容且引文唯一的面板，重开 PPTX 可验证嵌图的摘要。用另一份摘要核对会报告差异。
+没有 LibreOffice 时，用 build 代替 run，在 PowerPoint 中打开实际 out/talk.pptx 并导出 PDF。再用 verify 加同一组参数及 --pdf 实际路径。不要改动构建与核验之间的底稿、模板或原文。若使用其它文件名，先做完验证，再同步更新路径和 result.json。讲者备注单独记录聆听节奏，可用 transition、emphasis 和 qa。建议在工作区保存未修改的原文版本，根据来源使用许可处理图表。
 
-比较对象为本工具的 1.0 与 1.1 版，无法据此推算正式案例或基础 Agent 的得分。
-
-## 在实际材料上复用
-
-先从 ledger 的页码和短句定位原文，再把图像摘要随计划交付。`pages.py` 的 source_to_pages 与 pages 可沿两个方向核对页码、主张和出处。
+输出包括可编辑演示、PDF、逐页 PNG、pages.json、comparison.json、deck-audit.json、render-audit.json 和 result.json。对纸面图像与投影的文字可读性、图注和坐标轴需实际看图。只从文字层无法判定科学结论。源码内 anchors.py 的核对仅覆盖显式申报的原文片段和值，数值换算、扫描内容、跨页表格须另附依据。
