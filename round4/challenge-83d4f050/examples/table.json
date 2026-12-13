@@ -1,0 +1,344 @@
+{
+  "title": "Two branches and a feedback link at complex S",
+  "title_ref": "s3",
+  "claim": "Only the illustrated P branch returns to S.",
+  "boundary": "Fictitious notation on a diagram. No actual biological assertion or experimental procedure.",
+  "width": 1364,
+  "height": 614,
+  "dpi": 300,
+  "width_mm": 240,
+  "min_pt": 7.1,
+  "citations": [
+    {
+      "id": "s1",
+      "file": "record.txt",
+      "locator": "synthetic line 1",
+      "start": 1,
+      "end": 1,
+      "quote": "Synthetic notation only. A binds R at a boundary. A is outside. R spans the boundary."
+    },
+    {
+      "id": "s2",
+      "file": "record.txt",
+      "locator": "synthetic line 2",
+      "start": 2,
+      "end": 2,
+      "quote": "R activates S in the interior. S denotes a complex of abstract members U and V."
+    },
+    {
+      "id": "s3",
+      "file": "record.txt",
+      "locator": "synthetic line 3",
+      "start": 3,
+      "end": 3,
+      "quote": "S modifies P. The symbol M identifies this change. Modified P inhibits S in this example."
+    },
+    {
+      "id": "s4",
+      "file": "record.txt",
+      "locator": "synthetic line 4",
+      "start": 4,
+      "end": 4,
+      "quote": "S also activates B, a separate branch in the interior. B has a reported reading of 0.80 au."
+    },
+    {
+      "id": "s5",
+      "file": "record.txt",
+      "locator": "synthetic line 5",
+      "start": 5,
+      "end": 5,
+      "quote": "Modified P moves from the interior to the inner region and activates the illustrated target T there."
+    },
+    {
+      "id": "s6",
+      "file": "record.txt",
+      "locator": "synthetic line 6",
+      "start": 6,
+      "end": 6,
+      "quote": "A, R and S are reported. Both P states and B are highlighted. T is unresolved. Object size does not encode quantity."
+    }
+  ],
+  "requirements_file": "requirements.json",
+  "nodes": [
+    {
+      "id": "a",
+      "canonical": "A",
+      "entity_type": "protein",
+      "compartment": "outside",
+      "box": [
+        42,
+        180,
+        154,
+        86
+      ],
+      "ref": "s1",
+      "label": "A",
+      "class": "reported"
+    },
+    {
+      "id": "r",
+      "canonical": "R",
+      "entity_type": "protein",
+      "compartment": "boundary",
+      "box": [
+        274,
+        180,
+        154,
+        86
+      ],
+      "ref": "s1",
+      "label": "R",
+      "class": "reported",
+      "spans_boundary": true
+    },
+    {
+      "id": "s",
+      "canonical": "S",
+      "entity_type": "complex",
+      "compartment": "inside",
+      "box": [
+        514,
+        180,
+        154,
+        86
+      ],
+      "ref": "s2",
+      "label": "S complex",
+      "class": "reported",
+      "members": [
+        "U",
+        "V"
+      ]
+    },
+    {
+      "id": "p",
+      "canonical": "P",
+      "entity_type": "protein",
+      "compartment": "inside",
+      "box": [
+        812,
+        180,
+        154,
+        86
+      ],
+      "ref": "s3",
+      "label": "P (M)",
+      "class": "marked",
+      "state": "M"
+    },
+    {
+      "id": "b",
+      "canonical": "B",
+      "entity_type": "protein",
+      "compartment": "inside",
+      "box": [
+        514,
+        402,
+        154,
+        86
+      ],
+      "ref": "s4",
+      "label": "B",
+      "class": "marked",
+      "amount": "0.80",
+      "unit": "au",
+      "data_ref": "s4"
+    },
+    {
+      "id": "pn",
+      "canonical": "P",
+      "entity_type": "protein",
+      "compartment": "inner",
+      "box": [
+        1110,
+        180,
+        154,
+        86
+      ],
+      "ref": "s5",
+      "label": "P (M)",
+      "class": "marked",
+      "state": "M"
+    },
+    {
+      "id": "t",
+      "canonical": "T",
+      "entity_type": "gene",
+      "compartment": "inner",
+      "box": [
+        1110,
+        402,
+        154,
+        86
+      ],
+      "ref": "s5",
+      "label": "T target",
+      "class": "unknown",
+      "italic": true
+    }
+  ],
+  "edges": [
+    {
+      "id": "ar",
+      "src": "a",
+      "dst": "r",
+      "relation": "binding",
+      "ref": "s1",
+      "basis": "Synthetic notation only. A binds R at a boundary. A is outside. R spans the boundary.",
+      "src_side": "right",
+      "dst_side": "left"
+    },
+    {
+      "id": "rs",
+      "src": "r",
+      "dst": "s",
+      "relation": "activation",
+      "ref": "s2",
+      "basis": "R activates S in the interior. S denotes a complex of abstract members U and V.",
+      "src_side": "right",
+      "dst_side": "left"
+    },
+    {
+      "id": "sp",
+      "src": "s",
+      "dst": "p",
+      "relation": "modification",
+      "ref": "s3",
+      "basis": "S modifies P. The symbol M identifies this change. Modified P inhibits S in this example.",
+      "src_side": "right",
+      "dst_side": "left",
+      "label": "M"
+    },
+    {
+      "id": "bp",
+      "src": "s",
+      "dst": "b",
+      "relation": "activation",
+      "ref": "s4",
+      "basis": "S also activates B, a separate branch in the interior. B has a reported reading of 0.80 au.",
+      "src_side": "bottom",
+      "dst_side": "top"
+    },
+    {
+      "id": "pt",
+      "src": "p",
+      "dst": "pn",
+      "relation": "transport",
+      "ref": "s5",
+      "basis": "Modified P moves from the interior to the inner region and activates the illustrated target T there.",
+      "src_side": "right",
+      "dst_side": "left"
+    },
+    {
+      "id": "out",
+      "src": "pn",
+      "dst": "t",
+      "relation": "activation",
+      "ref": "s5",
+      "basis": "Modified P moves from the interior to the inner region and activates the illustrated target T there.",
+      "src_side": "bottom",
+      "dst_side": "top"
+    },
+    {
+      "id": "back",
+      "src": "p",
+      "dst": "s",
+      "relation": "inhibition",
+      "ref": "s3",
+      "basis": "S modifies P. The symbol M identifies this change. Modified P inhibits S in this example.",
+      "src_side": "top",
+      "dst_side": "top",
+      "clearance": 35
+    }
+  ],
+  "groups": [
+    {
+      "id": "outside",
+      "label": "Outside",
+      "box": [
+        14,
+        98,
+        210,
+        434
+      ],
+      "members": [
+        "a"
+      ],
+      "ref": "s1"
+    },
+    {
+      "id": "boundary",
+      "label": "Boundary",
+      "box": [
+        241,
+        98,
+        220,
+        434
+      ],
+      "members": [
+        "r"
+      ],
+      "ref": "s1",
+      "axis_x": 351
+    },
+    {
+      "id": "inside",
+      "label": "Interior",
+      "box": [
+        478,
+        98,
+        525,
+        434
+      ],
+      "members": [
+        "s",
+        "p",
+        "b"
+      ],
+      "ref": "s2"
+    },
+    {
+      "id": "inner",
+      "label": "Inner region",
+      "box": [
+        1020,
+        98,
+        328,
+        434
+      ],
+      "members": [
+        "pn",
+        "t"
+      ],
+      "ref": "s5"
+    }
+  ],
+  "classes": {
+    "reported": {
+      "label": "Reported",
+      "fill": "#e9eff6",
+      "ref": "s6"
+    },
+    "marked": {
+      "label": "Highlighted",
+      "fill": "#d4f1e6",
+      "ref": "s6"
+    },
+    "unknown": {
+      "label": "Unresolved",
+      "fill": "#f7e6ca",
+      "ref": "s6"
+    }
+  },
+  "legend": {
+    "plain": "Binding",
+    "arrow": "Activation",
+    "stop": "Inhibition",
+    "modify": "Modification M",
+    "transfer": "Movement"
+  },
+  "node_table": {
+    "file": "states.csv",
+    "sha256": "21a01e2264d3099d915721f31778ebeb05294110297f16cfa50a529fa891c08a"
+  }
+}

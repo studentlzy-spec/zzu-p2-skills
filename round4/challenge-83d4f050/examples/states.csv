@@ -1,0 +1,8 @@
+id,label,class,value,unit
+a,A,reported,,
+r,R,reported,,
+s,S complex,reported,,
+p,P (M),marked,,
+b,B,marked,0.80,au
+pn,P (M),marked,,
+t,T target,unknown,,
