@@ -1,0 +1,5 @@
+The question is how long retrieval took in two review modes.
+Two editors used the same test file. Assign one search to each editor, then record elapsed minutes.
+Manual retrieval took 12 min. Indexed retrieval took 8 min.
+Indexed retrieval was shorter in this pair of observations.
+The exercise used one file. Neither accuracy nor repeatability was measured.

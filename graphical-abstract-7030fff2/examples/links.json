@@ -1,0 +1,91 @@
+{
+  "topic": "DOCUMENT REVIEW     /     PILOT COMPARISON",
+  "question": "Which search took less time?",
+  "method": "One file, two search modes",
+  "measure": "Search modes and observed durations",
+  "conditions": "One search per editor",
+  "steps": [
+    {
+      "label": "Use the same test file",
+      "ref": "E2"
+    },
+    {
+      "label": "Assign one search each",
+      "ref": "E2"
+    },
+    {
+      "label": "Record elapsed minutes",
+      "ref": "E2"
+    }
+  ],
+  "claim": "Indexed search was faster in this pair.",
+  "boundary": "One file only. Accuracy and repeatability were not assessed.",
+  "refs": {
+    "question": "E1",
+    "method": "E2",
+    "result": "E3",
+    "claim": "E4",
+    "boundary": "E5"
+  },
+  "citations": [
+    {
+      "id": "E1",
+      "file": "brief.txt",
+      "locator": "line 1",
+      "start": 1,
+      "end": 1,
+      "quote": "The question is how long retrieval took in two review modes."
+    },
+    {
+      "id": "E2",
+      "file": "brief.txt",
+      "locator": "line 2",
+      "start": 2,
+      "end": 2,
+      "quote": "Two editors used the same test file. Assign one search to each editor, then record elapsed minutes."
+    },
+    {
+      "id": "E3",
+      "file": "brief.txt",
+      "locator": "line 3",
+      "start": 3,
+      "end": 3,
+      "quote": "Manual retrieval took 12 min. Indexed retrieval took 8 min."
+    },
+    {
+      "id": "E4",
+      "file": "brief.txt",
+      "locator": "line 4",
+      "start": 4,
+      "end": 4,
+      "quote": "Indexed retrieval was shorter in this pair of observations."
+    },
+    {
+      "id": "E5",
+      "file": "brief.txt",
+      "locator": "line 5",
+      "start": 5,
+      "end": 5,
+      "quote": "The exercise used one file. Neither accuracy nor repeatability was measured."
+    }
+  ],
+  "decisions": [
+    "Link each observation to its label. No causal arrow."
+  ],
+  "relations": [
+    {
+      "from": "Manual",
+      "to": "12 min",
+      "kind": "association",
+      "label": "recorded",
+      "ref": "E3"
+    },
+    {
+      "from": "Indexed",
+      "to": "8 min",
+      "kind": "association",
+      "label": "recorded",
+      "ref": "E3"
+    }
+  ]
+}

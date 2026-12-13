@@ -1,0 +1,105 @@
+{
+  "topic": "DOCUMENT REVIEW     /     PILOT COMPARISON",
+  "question": "Which search took less time?",
+  "method": "One file, two search modes",
+  "measure": "Time to retrieve the record",
+  "conditions": "One search per editor",
+  "steps": [
+    {
+      "label": "Use the same test file",
+      "ref": "E2"
+    },
+    {
+      "label": "Assign one search each",
+      "ref": "E2"
+    },
+    {
+      "label": "Record elapsed minutes",
+      "ref": "E2"
+    }
+  ],
+  "claim": "Indexed search was faster in this pair.",
+  "boundary": "One file only. Accuracy and repeatability were not assessed.",
+  "refs": {
+    "question": "E1",
+    "method": "E2",
+    "result": "E3",
+    "claim": "E4",
+    "boundary": "E5"
+  },
+  "citations": [
+    {
+      "id": "E1",
+      "file": "brief.txt",
+      "locator": "line 1",
+      "start": 1,
+      "end": 1,
+      "quote": "The question is how long retrieval took in two review modes."
+    },
+    {
+      "id": "E2",
+      "file": "brief.txt",
+      "locator": "line 2",
+      "start": 2,
+      "end": 2,
+      "quote": "Two editors used the same test file. Assign one search to each editor, then record elapsed minutes."
+    },
+    {
+      "id": "E3",
+      "file": "brief.txt",
+      "locator": "line 3",
+      "start": 3,
+      "end": 3,
+      "quote": "Manual retrieval took 12 min. Indexed retrieval took 8 min."
+    },
+    {
+      "id": "E4",
+      "file": "brief.txt",
+      "locator": "line 4",
+      "start": 4,
+      "end": 4,
+      "quote": "Indexed retrieval was shorter in this pair of observations."
+    },
+    {
+      "id": "E5",
+      "file": "brief.txt",
+      "locator": "line 5",
+      "start": 5,
+      "end": 5,
+      "quote": "The exercise used one file. Neither accuracy nor repeatability was measured."
+    }
+  ],
+  "decisions": [
+    "Use a common zero and direct labels. Show observations without a causal claim."
+  ],
+  "series": [
+    {
+      "id": "v1",
+      "label": "Manual",
+      "unit": "min",
+      "value": 12,
+      "ref": "T1",
+      "source": {
+        "file": "timings.csv",
+        "row": 1,
+        "column": "duration",
+        "unit_column": "units",
+        "label_column": "setting"
+      }
+    },
+    {
+      "id": "v2",
+      "label": "Indexed",
+      "unit": "min",
+      "value": 8,
+      "ref": "T2",
+      "source": {
+        "file": "timings.csv",
+        "row": 2,
+        "column": "duration",
+        "unit_column": "units",
+        "label_column": "setting"
+      }
+    }
+  ]
+}

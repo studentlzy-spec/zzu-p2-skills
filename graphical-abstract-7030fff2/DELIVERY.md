@@ -1,6 +1,8 @@
 # 执行与验收
 
-## 本版复核
+常规图稿运行 onepage.py，详见 SKILL.md。以下是针对原图、特殊版面与独立审计需求的组合方式。
+
+## 可选简版差值复核（仅 summary.py）
 
 给 `comparison` 写明运算、差值、同一单位和出处。对照 `summary-audit.json` 的 stated 与 computed。只有该结构化差值可自动检查，标题、正文和因果解释要单独复核。
 

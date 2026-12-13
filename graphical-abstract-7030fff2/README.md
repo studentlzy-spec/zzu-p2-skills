@@ -1,34 +1,29 @@
-# 突出主结果的单页图形摘要
+# 一页呈现研究问题、方法、结果与结论
 
-只对同一单位、同一口径、非负且有真实零点的成对数值使用双条图。其他材料按原文编排单页可编辑图，区分研究问题、方法、主要证据、结论和边界。
+3.0 版。面向 Agent 的离线 Python 工具，读取实际材料、编制一页可编辑 SVG，返回 PNG、PDF 与证据记录。布局和出图可自动执行，科学解释、证据取舍与成品目检由使用者完成。
 
-独立工具包 1.1。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。CairoSVG 可作为可选矢量渲染器。文字指标和复杂图元须目检，额外字体依操作系统提供。 仅用于非敏感材料。
+## 依赖
 
-## 最小调用
+建议使用 Python 3.10 以上。依赖为 PyPI 的 lxml、Pillow 与 PyMuPDF，版本范围见 requirements.txt。有安装条件时运行 `python3 -m pip install -r requirements.txt`。优先用可选 CairoSVG 和系统 Cairo，否则用 PyMuPDF 转换矢量图。系统提供字体。按实际环境使用有授权、能覆盖目标字符集的字体，中文可选 Noto Sans CJK SC。未嵌入的字体须在交付前确认可替换性与投稿要求。
 
-下列命令在本目录和全新的 demo 目录下运行，示例是合成数据。
+## 教学示范
+
+在包根目录使用空的 demo 目录。下面的检索用时、文本与编辑请求均为虚构演示，不是正式案例。
 
 ```sh
-python3 scripts/summary.py examples/summary.json demo/work
-python3 scripts/deliver.py demo/work/summary.svg demo/out --stem figure --dpi 150
+python3 -B scripts/onepage.py examples/comparison.json --case examples/case.json --out demo/first --work demo/w1
+python3 -B examples/revise.py demo
+python3 -B scripts/onepage.py demo/edit-input/edit.json --case demo/edit-input/case.json --out demo/revised --work demo/w2
+python3 -B scripts/onepage.py examples/links.json --case examples/case.json --out demo/relations --work demo/w3
 ```
 
-示例输出 figure.svg、figure.png、figure.pdf 和 figure.audit.json。演示资料只有两次记录，图中保留这个限制。
+第一步生成 figure.svg、figure.pdf、figure.png、thumbnail.png、figure.audit.json、source-map.json、bindings.json、figure-plan.json、revision.json 与 result.json。12 和 8 分钟取自 timings.csv。条长按同一零点线性映射，组名与色样同排，旁列原值。回读保存后的条长，按实际零点与比例反算数值，容许画布坐标的四位小数舍入。原始数值与表格用 Decimal 比较。
 
-## 接入实际任务
+第二、三步给初稿留存只读副本，仅改 measure 文本。应有一个文本差异，其他图元无变化，before.svg 与首稿字节一致。第四步把同一份材料画成两条无因果方向的关联。现实任务若不支持关系，省略该关系并记录原因。量纲、实体或精度不确定时不要凑齐面板。
 
-读 SKILL.md、DELIVERY.md。仅依据实际输入和目标格式，替换示例参数。审计文件会记录程序能够检查的部分，原始数据、语义和科学结论需独立复核。输入不符时先核对路径、列或对象名、单位和图层，缺依赖时保留可编辑成果并明示限制。若需维护，改动后重新运行同一示例并比较导出与审计文件。
+## 其他路径与维护
 
-## 1.1 复测 · 核对有方向的差值
-
-给 `comparison` 写明运算、差值、同一单位和出处。对照 `summary-audit.json` 的 stated 与 computed。只有该结构化差值可自动检查，标题、正文和因果解释要单独复核。
-
-在本目录运行 `python3 examples/verify.py`。它在临时目录生成合成输入，调用实际脚本并重开产物。退出码 0 且末行出现 PASS 表示样例通过。此命令仅供维护与自检。
-
-两次记录分别为 8 分钟与 6 分钟。旧版忽略结构化差值中的符号错误。新版将第 2 行减第 1 行，拒绝 +2，接受 −2 并保留可编辑标记。缺少行来源时停止标注差值。
-
-比较对象为本工具的 1.0 与 1.1 版，无法据此推算正式案例或基础 Agent 的得分。
-
-## 在实际材料上复用
-
-多面板示例用 `python3 scripts/panels.py examples/panels.json demo/panels` 和 `python3 scripts/deliver.py demo/panels/panels.svg demo/export --dpi 150`。示例只含两次独立计时，不声明因果。
+- [SKILL.md](SKILL.md) 解释完整输入与判断流程。[DELIVERY.md](DELIVERY.md) 说明如何审核自定义图稿和补充结果字段。切换稿件版本时另建工作与输出目录。
+- `python3 -B scripts/panels.py examples/panels.json demo/panels` 生成分面板的基础 SVG。用途是容纳 1–3 组量纲不同或只有文本发现的结果，须继续做来源和实物检查。
+- `python3 -B scripts/summary.py examples/summary.json demo/pair` 仅用于同单位双读数和差值。用 `python3 -B examples/verify.py` 验证填反的差值和缺失依据会被标记。
+- 脚本只对显式来源、清单和支持的图型作核对。复杂 CSS、合并变换、带图片的比例标尺、CMYK 与非标准字体需要独立核验。维护时对同一材料比较渲染、图元位置与修改范围，不能用文件字节相同推断科学准确性。
