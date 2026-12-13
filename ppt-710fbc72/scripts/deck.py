@@ -238,11 +238,14 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None
         if not isinstance(body, list): body, dev = [str(body)], dev + ["body was not a list; wrapped as one paragraph"]
         tph, bph = find_ph(slide, TITLE), find_ph(slide, BODY)
         slots={p.placeholder_format.idx:p for p in slide.placeholders}
-        if sp.get("body_idx") is not None:
-            ph=slots.get(sp["body_idx"])
-            if ph is None or ptype(ph) not in BODY:
-                reasons.append(f"Slide {i+1} unavailable body_idx")
-            else: bph=ph
+        def bind(key, accepted, default):
+            idx=sp.get(key)
+            if idx is None:return default
+            if type(idx) is not int or idx not in slots or ptype(slots[idx]) not in accepted:
+                raise BuildError(f"Slide {i+1}: unavailable or incompatible {key}={idx!r}, inspect target layout {li}")
+            return slots[idx]
+        tph=bind("title_idx",TITLE,tph)
+        bph=bind("body_idx",BODY,bph)
         if tph is not None: set_lines(tph.text_frame, [title])
         else:
             add_box(slide, Inches(0.6), Inches(0.3), sw - Inches(1.2), Inches(0.9)).text_frame.text = title
@@ -264,10 +267,14 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None
             # Use a real second content/picture slot where possible. Split only within a single usable body.
             available=[p for p in slots.values() if p is not bph and p._element is not getattr(bph,'_element',None)
                        and ptype(p) in {'PICTURE','OBJECT','BODY'} and p.width and p.height]
-            right=slots.get(sp.get('figure_idx')) if 'figure_idx' in sp else next((p for p in available if not overlap(p,bph)),None)
-            if right is not None and (right not in available or overlap(right,bph)):
-                right=None
-                reasons.append(f"Slide {i+1}: bad figure slot; review fallback")
+            right=bind("figure_idx",{"PICTURE","OBJECT","BODY","CHART"},None)
+            if right is not None:
+                if right._element is getattr(bph,'_element',None) or not right.width or not right.height or (bph is not None and overlap(right,bph)):
+                    raise BuildError(f"Slide {i+1}: reserved figure_idx overlaps text or lacks size")
+                if (ptype(right)=='CHART' and not (cid is not None or sp.get('chart'))) or (ptype(right)=='PICTURE' and (cid is not None or sp.get('chart'))):
+                    raise BuildError(f"Slide {i+1}: image/chart type conflicts with figure_idx")
+            else:
+                right=next((p for p in available if bph is None or not overlap(p,bph)),None)
             if bph is not None and bph.width and bph.height:
                 body_left,body_top,body_w,body_h=(bph.left,bph.top,bph.width,bph.height)
             c_space=Inches(.65 if sp.get("caption") else .04)

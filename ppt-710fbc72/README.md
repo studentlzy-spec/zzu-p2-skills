@@ -25,7 +25,7 @@ python3 examples/verify.py
 |mode、source、template|adapt 开源稿并用真实模板承载，new 从真实模板建稿，edit 只改原稿授权对象。保留完整原件，输入路径为绝对路径或相对计划文件|
 |audience、goal、count、seconds|听众、目的、固定总页数、主讲秒数。每页 seconds 是正整数，backup 只在原工单不计时的附页上使用|
 |master_index、layout|inspect 输出的母版索引和该母版内版式索引，都从 0 开始。role_layouts 可按角色指定 [母版,版式]|
-|body_idx、figure_idx|目标的真实占位符 idx，与形状 ID 分开。优先使用非重叠双栏。单一正文区可用 text_fraction 设正文占比，取 0.2 到 0.8，保留间距与图注空间|
+|title_idx、body_idx、figure_idx|目标的真实占位符 idx，与形状 ID 分开。优先使用非重叠双栏。单一正文区可用 text_fraction 设正文占比，取 0.2 到 0.8，保留间距与图注空间|
 |source_slide、keep、change_reason|源页从 1 计。keep 是原稿和成稿中都要原样出现的短语，change_reason 写本页重排和修订理由|
 |text_decisions|按原文形状 ID 字符串登记变更，写 reason 和 replacement 或 omit。替代文案要真实出现在成稿。旧页未映射时增加 omission_reasons|
 |role、why、takeaway、title、body|页面功能、选取理由、主张、标题和正文字符串数组。主张保留条件和不确定性。讲稿写入 notes，边界写 limit，转场写 transition|

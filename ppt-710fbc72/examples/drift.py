@@ -20,6 +20,20 @@ def check(example):
     start=a[str(p['slides'][2]['source_chart_id'])]
     assert any(v.get('workbook')==start['workbook'] and v.get('chart')==start['chart'] for v in b.values())
     assert not consistency.audit(file,p,None)['issues']
+    import copy
+    from io import BytesIO
+    from openpyxl import load_workbook
+    ch=after.slides[2].placeholders[2].chart
+    book=load_workbook(BytesIO(ch.part.chart_workbook.xlsx_part.blob),read_only=True,data_only=True)
+    rows=list(book.active.values)
+    book.close()
+    assert rows[0][1]==ch.series[0].name=='min'
+    assert rows[1:]==list(zip([x.label for x in ch.plots[0].categories],ch.series[0].values))==[('Base',12),('Index',9)]
+    for k,wrong in [('title_idx',1),('body_idx',0),('figure_idx',1),('figure_idx',77)]:
+        alt=copy.deepcopy(p)
+        alt['slides'][2][k]=wrong
+        assert any(k in s and 'Page 3' in s for s in consistency.audit(file,alt,None)['issues'])
+    print('Chart and workbook agree on categories, units and values. Rejected four slot substitutions.')
     with TemporaryDirectory() as td:
         bad=Path(td)/'offset.pptx'
         deck=Presentation(file)

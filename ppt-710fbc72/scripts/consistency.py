@@ -96,10 +96,22 @@ def audit(target,plan,pdf):
                     key=str(layout.part.partname)+' / '+str(idx)
                     stack[key].setdefault(str(current),[]).append(no)
             else:review.append(f'Page {no} check unresolved slot geometry {idx}')
-        for key in ('body_idx','figure_idx'):
+        for key in ('title_idx','body_idx','figure_idx'):
             idx=sp.get(key)
-            if idx is not None and (idx not in actual or actual[idx]['contains']=='empty'):
-                issues.append(f'Page {no} required slot {idx} empty')
+            if idx is None:continue
+            if type(idx) is not int or idx not in actual or idx not in expected:
+                issues.append(f'Page {no} {key} missing at {idx}')
+                continue
+            item=actual[idx]
+            kind='text' if key!='figure_idx' else ('chart' if sp.get('chart') or sp.get('source_chart_id') is not None else 'picture')
+            if item['contains']!=kind or item['kind']!=ptype(expected[idx]):
+                issues.append(f'Page {no} {key} wrong content type at {idx}')
+            if key!='figure_idx':
+                text=sp.get('title' if key=='title_idx' else 'body','')
+                if isinstance(text,list):text='\n'.join(map(str,text))
+                ph=slide.placeholders[idx]
+                if not ph.has_text_frame or ph.text.strip()!=str(text).strip():
+                    issues.append(f'Page {no} {key} wrong text at {idx}')
         if sp.get('title') and not any(x['kind'] in ('TITLE','CENTER_TITLE','VERTICAL_TITLE') and x['contains']=='text' for x in actual.values()):
             if not sp.get('slot_exception'):issues.append(f'Page {no} lacks inherited title or approved exception')
         for typ,val in [('FOOTER',sp.get('footer_text')),('SLIDE_NUMBER',str(no) if sp.get('page_number') else None)]:
