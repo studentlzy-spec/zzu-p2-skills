@@ -1,0 +1,20 @@
+[
+  {
+    "id": "link-1",
+    "ref": "E3",
+    "kind": "association",
+    "label": "recorded",
+    "basis": "The timing record associates a duration with each method. It gives no causal inference.",
+    "from": "Manual",
+    "to": "12 min"
+  },
+  {
+    "id": "link-2",
+    "ref": "E3",
+    "kind": "association",
+    "label": "recorded",
+    "basis": "The timing record associates a duration with each method. It gives no causal inference.",
+    "from": "Indexed",
+    "to": "8 min"
+  }
+]
