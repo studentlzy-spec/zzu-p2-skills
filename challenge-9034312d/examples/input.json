@@ -1,0 +1,191 @@
+{
+  "title": "The display flags a clipped reading for sensor review",
+  "title_ref": "flag",
+  "claim": "The sensor sends a reading and receives a conditional review flag.",
+  "boundary": "Synthetic functional sketch. No implied dimensions, settings or unlisted connections.",
+  "width": 1000,
+  "height": 424,
+  "width_mm": 200,
+  "dpi": 300,
+  "min_pt": 8,
+  "nodes": [
+    {
+      "id": "optic",
+      "label": "Lens",
+      "ref": "bench",
+      "component": "lens",
+      "symbol": "lens",
+      "box": [
+        42,
+        130,
+        185,
+        86
+      ],
+      "ports": {
+        "beam": {
+          "direction": "out",
+          "side": "right",
+          "stream": "light"
+        }
+      }
+    },
+    {
+      "id": "sense",
+      "label": "Sensor",
+      "ref": "bench",
+      "component": "sensor",
+      "symbol": "sensor",
+      "box": [
+        407,
+        130,
+        185,
+        86
+      ],
+      "ports": {
+        "beam": {
+          "direction": "in",
+          "side": "left",
+          "stream": "light"
+        },
+        "data": {
+          "direction": "out",
+          "side": "right",
+          "stream": "signal"
+        },
+        "status": {
+          "direction": "in",
+          "side": "bottom",
+          "stream": "flag"
+        }
+      }
+    },
+    {
+      "id": "screen",
+      "label": "Display",
+      "ref": "read",
+      "component": "display",
+      "symbol": "display",
+      "box": [
+        772,
+        130,
+        185,
+        86
+      ],
+      "ports": {
+        "data": {
+          "direction": "in",
+          "side": "left",
+          "stream": "signal"
+        },
+        "status": {
+          "direction": "out",
+          "side": "bottom",
+          "stream": "flag"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "beam",
+      "src": "optic",
+      "dst": "sense",
+      "ref": "bench",
+      "basis": "The bench records a single optical signal. A lens directs light to the sensor at the left input.",
+      "relation": "flow",
+      "stream": "light",
+      "src_port": "beam",
+      "dst_port": "beam",
+      "src_side": "right",
+      "dst_side": "left",
+      "label": "light"
+    },
+    {
+      "id": "signal",
+      "src": "sense",
+      "dst": "screen",
+      "ref": "read",
+      "basis": "The sensor sends a reading from its right output to a display.",
+      "relation": "signal",
+      "stream": "signal",
+      "src_port": "data",
+      "dst_port": "data",
+      "src_side": "right",
+      "dst_side": "left",
+      "label": "reading"
+    },
+    {
+      "id": "return",
+      "src": "screen",
+      "dst": "sense",
+      "ref": "flag",
+      "basis": "If the trace clips, the display flags the sensor for review. The return connects the two bottom ports.",
+      "relation": "return",
+      "stream": "flag",
+      "src_port": "status",
+      "dst_port": "status",
+      "src_side": "bottom",
+      "dst_side": "bottom",
+      "label": "if the trace clips",
+      "clearance": 93
+    }
+  ],
+  "citations": [
+    {
+      "id": "bench",
+      "file": "record.txt",
+      "start": 1,
+      "end": 1,
+      "locator": "line 1",
+      "quote": "The bench records a single optical signal. A lens directs light to the sensor at the left input."
+    },
+    {
+      "id": "read",
+      "file": "record.txt",
+      "start": 2,
+      "end": 2,
+      "locator": "line 2",
+      "quote": "The sensor sends a reading from its right output to a display."
+    },
+    {
+      "id": "flag",
+      "file": "record.txt",
+      "start": 3,
+      "end": 3,
+      "locator": "line 3",
+      "quote": "If the trace clips, the display flags the sensor for review. The return connects the two bottom ports."
+    }
+  ],
+  "encoding": {
+    "flow": "arrow",
+    "signal": "arrow",
+    "return": "dashed"
+  },
+  "legend": {
+    "arrow": "Forward path, medium shown on each line",
+    "dashed": "Conditional return"
+  },
+  "must_include": {
+    "nodes_count": 3,
+    "edges_count": 3,
+    "components": {
+      "sensor": 1,
+      "display": 1,
+      "lens": 1
+    },
+    "inlets": {
+      "sense": [
+        "beam",
+        "return"
+      ]
+    },
+    "connections": {
+      "return": {
+        "src": "screen",
+        "dst": "sense",
+        "src_side": "bottom",
+        "dst_side": "bottom"
+      }
+    }
+  }
+}

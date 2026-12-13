@@ -1,0 +1,143 @@
+{
+  "title": "Both archive checks must finish before release",
+  "claim": "Two independent checks feed one release decision.",
+  "boundary": "Synthetic dependency map. No duration or statistical result implied.",
+  "title_ref": "seq",
+  "width": 1090,
+  "height": 480,
+  "width_mm": 224,
+  "min_pt": 8,
+  "dpi": 300,
+  "citations": [
+    {
+      "id": "seq",
+      "file": "steps.txt",
+      "quote": "The archive is indexed first. Check timestamps and Check units are parallel tasks on that index. Both checks must finish before Release. Release creates the verified catalog.",
+      "locator": "line 1"
+    }
+  ],
+  "legend": {
+    "arrow": "Required dependency"
+  },
+  "encoding": {
+    "precedes": "arrow"
+  },
+  "nodes": [
+    {
+      "id": "index",
+      "step": 1,
+      "ref": "seq",
+      "label": "Index archive",
+      "box": [
+        36,
+        192,
+        225,
+        76
+      ]
+    },
+    {
+      "id": "time",
+      "step": "2a",
+      "ref": "seq",
+      "label": "Check timestamps",
+      "box": [
+        414,
+        86,
+        262,
+        76
+      ]
+    },
+    {
+      "id": "unit",
+      "step": "2b",
+      "ref": "seq",
+      "label": "Check units",
+      "box": [
+        414,
+        298,
+        262,
+        76
+      ]
+    },
+    {
+      "id": "publish",
+      "step": 3,
+      "ref": "seq",
+      "label": "Release",
+      "box": [
+        831,
+        192,
+        225,
+        76
+      ],
+      "stage": {
+        "goal": "Release",
+        "method": "Require both checks",
+        "input": "Both check results",
+        "output": "Verified catalog"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "it",
+      "src": "index",
+      "dst": "time",
+      "src_side": "top",
+      "dst_side": "left",
+      "relation": "precedes",
+      "ref": "seq",
+      "basis": "Both independent checks depend on the archive index. Release requires both checks."
+    },
+    {
+      "id": "iu",
+      "src": "index",
+      "dst": "unit",
+      "src_side": "bottom",
+      "dst_side": "left",
+      "relation": "precedes",
+      "ref": "seq",
+      "basis": "Both independent checks depend on the archive index. Release requires both checks."
+    },
+    {
+      "id": "tp",
+      "src": "time",
+      "dst": "publish",
+      "src_side": "right",
+      "dst_side": "top",
+      "relation": "precedes",
+      "ref": "seq",
+      "basis": "Both independent checks depend on the archive index. Release requires both checks."
+    },
+    {
+      "id": "up",
+      "src": "unit",
+      "dst": "publish",
+      "src_side": "right",
+      "dst_side": "bottom",
+      "relation": "precedes",
+      "ref": "seq",
+      "basis": "Both independent checks depend on the archive index. Release requires both checks."
+    }
+  ],
+  "must_include": {
+    "steps": {
+      "index": 1,
+      "time": "2a",
+      "unit": "2b",
+      "publish": 3
+    },
+    "inlets": {
+      "publish": [
+        "tp",
+        "up"
+      ]
+    },
+    "outlets": {
+      "index": [
+        "it",
+        "iu"
+      ]
+    }
+  }
+}

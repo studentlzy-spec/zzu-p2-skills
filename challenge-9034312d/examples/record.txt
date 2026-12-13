@@ -1,0 +1,3 @@
+The bench records a single optical signal. A lens directs light to the sensor at the left input.
+The sensor sends a reading from its right output to a display.
+If the trace clips, the display flags the sensor for review. The return connects the two bottom ports.
