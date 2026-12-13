@@ -1,0 +1,140 @@
+{
+  "mode": "adapt",
+  "count": 3,
+  "seconds": 55,
+  "template": "template.pptx",
+  "slides": [
+    {
+      "layout": 1,
+      "role": "design",
+      "title": "One file, two timed paths",
+      "takeaway": "One file, two timed paths",
+      "body": [
+        "The input file was identical.",
+        "Each path was timed once."
+      ],
+      "why": "To interpret the difference, first identify precisely what was timed.",
+      "notes": "Both measurements concern the same file. The record does not say which review happened first.",
+      "transition": "Keep that limitation in mind when we compare elapsed time.",
+      "limit": "One file, no quality ratings.",
+      "seconds": 16,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 1",
+          "start": 1,
+          "end": 1,
+          "quote": "A and B reviewed the same synthetic file once.",
+          "basis": "The file is shared and each path was timed once.",
+          "values": []
+        }
+      ],
+      "source_slide": 1,
+      "change_reason": "Lead with the control, then interpret the duration and evidence limits for methods students.",
+      "keep": [
+        "The input file was identical."
+      ]
+    },
+    {
+      "layout": 3,
+      "role": "result",
+      "title": "B took two minutes less",
+      "takeaway": "B took two minutes less",
+      "body": [
+        "Path A took 8 min.",
+        "Path B took 6 min."
+      ],
+      "why": "Show the observed difference in the original units.",
+      "notes": "The columns start at zero. The gap of two minutes describes this pairing alone.",
+      "transition": "What would we still need to know before acting?",
+      "limit": "One file, no quality ratings.",
+      "seconds": 22,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 2",
+          "start": 2,
+          "end": 2,
+          "quote": "A took 8 min and B took 6 min.",
+          "basis": "These are the two durations explicitly stated for this file.",
+          "values": [
+            "8 min",
+            "6 min"
+          ]
+        }
+      ],
+      "body_idx": 1,
+      "figure_idx": 2,
+      "caption": "Table 1. Review duration in minutes, one file",
+      "chart": {
+        "labels": [
+          "Path A",
+          "Path B"
+        ],
+        "values": [
+          8,
+          6
+        ],
+        "unit": "min",
+        "ref": "brief.txt line 2",
+        "colors": [
+          "#284C70",
+          "#127468"
+        ],
+        "value_tokens": [
+          "8 min",
+          "6 min"
+        ]
+      },
+      "source_slide": 2,
+      "change_reason": "Lead with the control, then interpret the duration and evidence limits for methods students.",
+      "keep": [
+        "Path A took 8 min."
+      ]
+    },
+    {
+      "layout": 1,
+      "role": "decision",
+      "title": "Quality remains unknown",
+      "takeaway": "Quality remains unknown",
+      "body": [
+        "One file was reviewed.",
+        "Quality was not assessed."
+      ],
+      "why": "Quality and repeatability remain unmeasured.",
+      "notes": "A single paired timing gives us no information about accuracy across a larger set of documents.",
+      "transition": "Which quality criterion would matter most?",
+      "limit": "One file, no quality ratings.",
+      "seconds": 17,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 3",
+          "start": 3,
+          "end": 3,
+          "quote": "The record covers one file and contains no quality ratings.",
+          "basis": "The source explicitly limits the scope to one file and no ratings.",
+          "values": []
+        }
+      ],
+      "source_slide": 3,
+      "change_reason": "Lead with the control, then interpret the duration and evidence limits for methods students.",
+      "keep": [
+        "One file was reviewed."
+      ]
+    }
+  ],
+  "audience": "Methods seminar",
+  "goal": "Decide what this single comparison can show",
+  "workorder": "adapt-order.json",
+  "order_map": {
+    "mode": "/mode",
+    "count": "/slide_count",
+    "seconds": "/time_seconds",
+    "audience": "/audience"
+  },
+  "uncertainty": [
+    "One comparison offers no information about variation or quality."
+  ],
+  "source": "fresh/presentation.pptx"
+}

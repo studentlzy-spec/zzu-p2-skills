@@ -10,7 +10,7 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 from pptx.oxml.ns import qn
-from pptx.util import Emu, Inches
+from pptx.util import Emu, Inches, Pt
 
 EMU = 914400
 TITLE = {"TITLE", "CENTER_TITLE", "VERTICAL_TITLE"}
@@ -27,6 +27,14 @@ def as_int(v, d=0):
     try: return int(v or d)
     except (TypeError, ValueError): return d
 def as_list(v): return [] if not v else (v if isinstance(v, list) else [v])
+def is_page(v, n): return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= n
+def ref_links(ref,evidence):
+    items = evidence if isinstance(evidence,list) else [evidence]
+    ref = ref.strip()
+    return any(isinstance(v,str) and (v.strip() == ref or
+               (v.strip().startswith(ref) and v.strip()[len(ref):len(ref)+1] in (',','，',':','：',' ','/','(', '（')))
+               for v in items)
+
 def ptype(sh):
     t = sh.placeholder_format.type
     if t is None: return None
@@ -79,14 +87,24 @@ def add_picture(slide, path, box):
     w, h = int(iw * scale), int(ih * scale)
     left, top = int(box[0] + (bw - w) / 2), int(box[1] + (bh - h) / 2)
     return slide.shapes.add_picture(str(path), Emu(left), Emu(top), Emu(w), Emu(h))
-def notes_for(sp, mode, src=None):
+def notes_for(sp, mode, src=None, qa=None):
     parts = []
     if sp.get("notes"): parts.append(str(sp["notes"]))
     ev = as_list(sp.get("evidence"))
     if ev: parts.append("Evidence: " + "; ".join(map(str, ev)))
     if sp.get("limit"): parts.append("Limitations: " + str(sp["limit"]))
+    if mode in ("new", "adapt"):
+        if sp.get("takeaway"): parts.append("Takeaway: " + str(sp["takeaway"]))
+        if sp.get("transition"): parts.append("Transition: " + str(sp["transition"]))
+        for q in qa or []:
+            line = "Q&A: " + str(q["question"]) + " | A: " + str(q["answer"])
+            if q.get("ref") not in (None, ""): line += " | Ref: " + str(q["ref"])
+            parts.append(line)
     if mode == "adapt" and src: parts.append("Source: slide %s" % src)
-    return "\n".join(parts)
+    seen, out = set(), []
+    for p in parts:
+        if p not in seen: seen.add(p); out.append(p)
+    return "\n".join(out)
 def overflow(slide, sw, sh):
     bad = []
     for s in shapes(slide.shapes):
@@ -138,9 +156,9 @@ def cmd_inspect(path):
     for i, s in enumerate(prs.slides):
         out["slides"].append({"index": i + 1, "slide_id": s.slide_id, "layout_index": layout_idx(prs, s),
                               "layout": s.slide_layout.name, "texts": texts(s), "notes": notes_of(s),
-                              "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),**geo(sh)) for sh in shapes(s.shapes)]})
+                              "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),text=sh.text if sh.has_text_frame else None,chart=sh.has_chart,**geo(sh)) for sh in shapes(s.shapes)]})
     print(json.dumps(out, ensure_ascii=False, indent=2))
-def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
+def build_pages(prs, slides, mode, base_dir, old, reasons, missing, qmap=None):
     sw, sh = int(prs.slide_width), int(prs.slide_height)
     pages = []
     for i, sp in enumerate(slides):
@@ -153,6 +171,12 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
         title, body = str(sp.get("title") or ""), sp.get("body") or []
         if not isinstance(body, list): body, dev = [str(body)], dev + ["body was not a list; wrapped as one paragraph"]
         tph, bph = find_ph(slide, TITLE), find_ph(slide, BODY)
+        slots={p.placeholder_format.idx:p for p in slide.placeholders}
+        if sp.get("body_idx") is not None:
+            ph=slots.get(sp["body_idx"])
+            if ph is None or ptype(ph) not in BODY:
+                reasons.append(f"Slide {i+1} unavailable body_idx")
+            else: bph=ph
         if tph is not None: set_lines(tph.text_frame, [title])
         else:
             add_box(slide, Inches(0.6), Inches(0.3), sw - Inches(1.2), Inches(0.9)).text_frame.text = title
@@ -163,10 +187,31 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
         if sp.get("figure") and (fig_path is None or not fig_path.exists()):
             msg = "slide %d: missing figure %s" % (i + 1, sp.get("figure"))
             reasons.append(msg); missing.append(msg); dev.append(msg)
-        elif fig_path is not None:
-            body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
-            box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
-            try: fig = add_picture(slide, fig_path, box)
+        elif fig_path is not None or sp.get('chart'):
+            if fig_path is not None and sp.get('chart'): raise BuildError('Use separate slots for a chart and source image')
+            # Use a real second content/picture slot where possible. Split only within a single usable body.
+            available=[p for p in slots.values() if p is not bph and p._element is not getattr(bph,'_element',None)
+                       and ptype(p) in {'PICTURE','OBJECT','BODY'} and p.width and p.height]
+            right=slots.get(sp.get('figure_idx')) if 'figure_idx' in sp else next((p for p in available if not overlap(p,bph)),None)
+            if right is not None and (right not in available or overlap(right,bph)):
+                right=None
+                reasons.append(f"Slide {i+1}: bad figure slot; review fallback")
+            if bph is not None and bph.width and bph.height:
+                body_left,body_top,body_w,body_h=(bph.left,bph.top,bph.width,bph.height)
+            c_space=Inches(.65 if sp.get("caption") else .04)
+            if right is not None:
+                box=(right.left,right.top,right.width,right.height-c_space)
+            else:
+                portion=float(sp.get("text_fraction",.42))
+                if not .2<=portion<=.8: raise BuildError("text_fraction must be within 0.2–0.8")
+                full=body_w
+                body_w=int(full*portion)
+                box=(int(body_left+body_w+Inches(.18)),int(body_top),int(full-body_w-Inches(.18)),int(body_h-c_space))
+                dev.append("Used a split within the content bounds; review footer and gutters")
+            if min(box[2:])<=0: raise BuildError("Insufficient space for paper panel and caption")
+            try:
+                import native
+                fig=native.place(slide,box,sp['chart']) if sp.get('chart') else add_picture(slide, fig_path, box)
             except Exception as e:
                 msg = "slide %d: cannot place figure: %s" % (i + 1, e); reasons.append(msg); dev.append(msg)
         if bph is not None:
@@ -179,9 +224,14 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing):
         if sp.get("caption"):
             if fig is None: dev.append("caption supplied without a placed figure")
             else:
-                top = min(int(fig.top + fig.height + Inches(0.08)), sh - Inches(0.42))
-                add_box(slide, int(fig.left), top, int(fig.width), Inches(0.35)).text_frame.text = str(sp["caption"])
-        nt = notes_for(sp, mode, src)
+                top = int(fig.top + fig.height + Inches(0.05))
+                cap=add_box(slide, int(box[0]), top, int(box[2]), Inches(.55))
+                cap.name="Source caption "+str(i+1)
+                cap.text_frame.word_wrap=True
+                cap.text_frame.text=str(sp["caption"])
+                cap.text_frame.paragraphs[0].font.size=Pt(float(sp.get("caption_pt",13)))
+                fig.name="Source panel "+str(i+1)
+        nt = notes_for(sp, mode, src, (qmap or {}).get(i + 1))
         if nt: slide.notes_slide.notes_text_frame.text = nt
         pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev})
     return pages
@@ -216,24 +266,12 @@ def apply_replacements(slide, rules, dev, changes, slide_no, patch_names):
             dev.append(tag + ": shape id %d has no text frame" % sid); continue
         if sh.name in patch_names:
             dev.append(tag + ": conflicts with named patch on %s; edit that shape with one method only" % sh.name); continue
-        hits, run_total, para_total = [], 0, 0
-        for pi, p in enumerate(sh.text_frame.paragraphs):
-            para_total += p.text.count(before)
-            for ri, run in enumerate(p.runs):
-                c = run.text.count(before)
-                if c: hits.append((pi, ri, c)); run_total += c
-        if para_total == 0:
-            dev.append(tag + ": text not found in shape id %d (%s)" % (sid, sh.name)); continue
-        if run_total == 0:
-            dev.append(tag + ": match spans multiple runs in shape id %d; shorten before to one run's text" % sid); continue
-        if run_total > 1 or para_total > run_total or len(hits) != 1 or hits[0][2] != 1:
-            dev.append(tag + ": ambiguous match (%d in runs, %d in paragraphs) in shape id %d; make before unique" % (run_total, para_total, sid)); continue
-        pi, ri, _ = hits[0]
-        run = sh.text_frame.paragraphs[pi].runs[ri]
-        pos, old = run.text.find(before), run.text
-        run.text = old[:pos] + after + old[pos + len(before):]
-        changes.append(dict(slide=slide_no, shape_id=sid, name=sh.name, paragraph=pi, run=ri,
-                            before=before, after=after, run_before=old, run_after=run.text))
+        from runpatch import replace_in_frame
+        try:
+            change=replace_in_frame(sh.text_frame,before,after)
+            if not change['touched']:dev.append(tag+' has no effect')
+            else:changes.append(dict(slide=slide_no,shape_id=sid,name=sh.name,**change))
+        except ValueError as exc:dev.append(tag+' shape '+str(sid)+' '+str(exc))
 
 def build_edit(prs, slides, audit):
     mapping = {}
@@ -271,16 +309,20 @@ def build_edit(prs, slides, audit):
                 apply_replacements(slide, sp.get("replacements"), dev, audit.setdefault("changes", []), i + 1, names)
             nt = notes_for(sp, "edit") if sp.get("notes") else ""
             if nt: slide.notes_slide.notes_text_frame.text = nt
+            if sp.get("chart"):
+                import revise
+                try:revise.replace_chart(slide,sp,audit.setdefault("changes",[]),i+1)
+                except Exception as exc:dev.append("chart correction: "+str(exc))
         rec = page_record(prs, slide, i + 1, as_int((sp or {}).get("seconds")), sp)
         if sp is not None and rec["source_slide"] is None: rec["source_slide"] = i + 1
         rec["deviations"] = dev
         audit["slides"].append(rec)
         audit["reasons"].extend("slide %d: %s" % (i + 1, d) for d in dev)
-    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides)
+    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides if not sp.get("backup"))
 def cmd_build(plan_path, outdir):
     plan_path, outdir = Path(plan_path), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    out_file = outdir / "talk.pptx"
+    out_file = outdir / "presentation.pptx"
     audit_path, audit = outdir / "deck-audit.json", {
         "status": "partial", "plan": str(plan_path), "output": str(out_file), "reasons": [],
         "deviations": [], "missing_inputs": [], "slides": [], "reopen_ok": False}
@@ -299,8 +341,26 @@ def cmd_build(plan_path, outdir):
                       "time_seconds": {"planned": plan.get("seconds"), "slide_total": 0}})
         if plan.get("count") is not None and plan["count"] != len(slides):
             audit["reasons"].append("plan.count %r != %d slide entries" % (plan["count"], len(slides)))
+        qmap = {}
+        if mode in ("new", "adapt"):
+            questions=plan.get("questions",[])
+            if not isinstance(questions,list):
+                audit["reasons"].append("questions must be a list")
+                questions=[]
+            for qi, q in enumerate(questions, 1):
+                if not isinstance(q, dict):
+                    audit["reasons"].append("question %d: not an object" % qi); continue
+                if not str(q.get("question") or "").strip() or not str(q.get("answer") or "").strip():
+                    audit["reasons"].append("question %d: missing question or answer" % qi); continue
+                pg = q.get("page")
+                if not is_page(pg, len(slides)):
+                    audit["reasons"].append("question %d: page %r is not a 1-based slide number in this plan" % (qi, pg)); continue
+                ref = q.get("ref")
+                if not isinstance(ref,str) or not ref.strip() or not ref_links(ref, slides[pg - 1].get("evidence")):
+                    audit["reasons"].append("question %d: ref %r does not match evidence on page %d" % (qi, ref, pg)); continue
+                qmap.setdefault(pg, []).append(q)
         base = src if mode == "edit" else (tpl or src)
-        for p in (base, src):
+        for p in (base, src, tpl):
             if p is not None and (out_file.resolve()==p.resolve() or (out_file.exists() and out_file.samefile(p))):
                 raise BuildError("output would overwrite input: %s" % p)
         if base is None:
@@ -315,12 +375,12 @@ def cmd_build(plan_path, outdir):
         else:
             old = [texts(s) for s in Presentation(str(src)).slides] if mode == "adapt" else []
             strip_slides(prs)
-            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"])
+            pages = build_pages(prs, slides, mode, base_dir, old, audit["reasons"], audit["missing_inputs"], qmap)
             total = 0
             for i, p in enumerate(pages):
                 old_texts = old[p["plan"]["source_slide"] - 1] if mode == "adapt" else None
                 rec = page_record(prs, p["slide"], i + 1, p["seconds"], p["plan"], old_texts)
-                rec["deviations"] = p["dev"]; audit["slides"].append(rec); total += p["seconds"]
+                rec["deviations"] = p["dev"]; audit["slides"].append(rec); total += (0 if p["plan"].get("backup") else p["seconds"])
             audit["time_seconds"]["slide_total"] = total
             if plan.get("seconds") is not None and plan["seconds"] != total:
                 audit["deviations"].append("planned seconds %r != slide total %d" % (plan["seconds"], total))

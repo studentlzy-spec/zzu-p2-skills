@@ -32,7 +32,7 @@ def verify(t):
     change=dict(shape_id=shape.shape_id,before="8 minutes",after="6 minutes")
     p=dict(mode='edit',source="start.pptx",seconds=30,count=1,slides=[dict(source_slide=1,seconds=30,evidence=["Table A"],replacements=[change])])
     invoke("deck","build",put(t/'plan.json',p),out,code=0)
-    rev=Presentation(out/'talk.pptx').slides[0]
+    rev=Presentation(out/'presentation.pptx').slides[0]
     runs=rev.placeholders[1].text_frame.paragraphs[0].runs
     assert [s.text for s in runs]==["Review took ","6 minutes"," in this run."],"Formatted localized edit lost"
     assert runs[1].font.bold and not runs[2].font.bold
@@ -40,13 +40,17 @@ def verify(t):
     invoke("compare",t/'plan.json',out,code=0)
     unauthorized=t/'unplanned'
     unauthorized.mkdir()
-    extra=Presentation(out/'talk.pptx')
+    extra=Presentation(out/'presentation.pptx')
     extra.slides[0].shapes.title.text="Unauthorized title"
-    extra.save(unauthorized/'talk.pptx')
+    extra.save(unauthorized/'presentation.pptx')
     invoke("compare",t/'plan.json',unauthorized,code=1)
     assert any("outside patch" in x for x in get(unauthorized/'comparison.json')['issues'])
     change["before"]="took 8"
-    invoke("deck","build",put(t/'span.json',p),t/'span',code=1)
+    change["after"]="took 6"
+    invoke("deck","build",put(t/'span.json',p),t/'span',code=0)
+    invoke("compare",t/'span.json',t/'span',code=0)
+    mixed=Presentation(t/'span/presentation.pptx').slides[0].placeholders[1].text_frame.paragraphs[0].runs
+    assert [r.text for r in mixed]==["Review took ","6 minutes"," in this run."] and mixed[1].font.bold
     change["before"]="not present"
     invoke("deck","build",put(t/'bad.json',p),t/'bad',code=1)
     assert (t/'start.pptx').read_bytes()==frozen

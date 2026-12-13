@@ -1,0 +1,4 @@
+A and B reviewed the same synthetic file once.
+A took 8 min and B took 6 min.
+The record covers one file and contains no quality ratings.
+Table 1. Review duration in minutes, one file

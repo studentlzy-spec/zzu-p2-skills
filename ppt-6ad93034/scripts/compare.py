@@ -26,7 +26,7 @@ def inventory(slide):
 
 def compare(plan,folder):
     p=json.loads(plan.read_text(encoding='utf8'))
-    out=folder/'talk.pptx'
+    out=folder/'presentation.pptx'
     mode=p['mode']
     result=Presentation(out)
     base=plan.parent/p["source"] if p.get("source") else None
@@ -77,6 +77,7 @@ def compare(plan,folder):
             for k,entry in delta.items():
                 a,b=entry["before"],entry["after"]
                 if k in expected_text:continue
+                if row.get("chart") and str(row.get("chart_id"))==k and a and b and "chart" in a and "chart" in b and dict(a,chart=b["chart"])==b:continue
                 if not (a and b and a['name'] in row.get('patch',{}) and dict(a,text=row['patch'][a['name']])==b):
                     issues.append(f'Page {i}, shape {k} outside patch')
             for name,value in row.get('patch',{}).items():
