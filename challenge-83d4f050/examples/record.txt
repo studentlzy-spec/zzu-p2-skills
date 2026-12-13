@@ -1,0 +1,6 @@
+Synthetic notation only. A binds R at a boundary. A is outside. R spans the boundary.
+R activates S in the interior. S denotes a complex of abstract members U and V.
+S modifies P. The symbol M identifies this change. Modified P inhibits S in this example.
+S also activates B, a separate branch in the interior. B has a reported reading of 0.80 au.
+Modified P moves from the interior to the inner region and activates the illustrated target T there.
+A, R and S are reported. Both P states and B are highlighted. T is unresolved. Object size does not encode quantity.

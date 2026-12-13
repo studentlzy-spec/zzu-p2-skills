@@ -227,6 +227,34 @@ def write_bytes(path, data):
         if tmp.exists(): tmp.unlink()
 
 
+def fallback_bytes(svg_bytes):
+    """Make the 8/5 wire pattern explicit for limited SVG readers. Keep the editable master intact."""
+    import math
+    doc=parse(svg_bytes)
+    for line in doc.xpath("//*[local-name()='polyline'][@stroke-dasharray='8 5']"):
+        if not line.get('id','').endswith('-wire'):continue
+        coords=[float(v) for v in re.split(r'[ ,]+',line.get('points').strip())]
+        pts=list(zip(coords[::2],coords[1::2]))
+        g=etree.Element('{http://www.w3.org/2000/svg}g')
+        for key in ('stroke','stroke-width','opacity','transform'):
+            if line.get(key):g.set(key,line.get(key))
+        phase=0.
+        for (x,y),(u,v) in zip(pts,pts[1:]):
+            length=math.hypot(u-x,v-y)
+            t=0.
+            while t<length-1e-8:
+                ink=phase<8
+                end=min(length,t+(8 if ink else 13)-phase)
+                if ink:
+                    etree.SubElement(g,'{http://www.w3.org/2000/svg}line',x1=str(x+(u-x)*t/length),x2=str(x+(u-x)*end/length),
+                                     y1=str(y+(v-y)*t/length),y2=str(y+(v-y)*end/length))
+                phase=(phase+end-t)%13
+                if phase>12.9999999:phase=0.
+                if abs(phase-8)<1e-7:phase=8.
+                t=end
+        line.getparent().replace(line,g)
+    return etree.tostring(doc,encoding='utf8')
+
 def export(svg_bytes, out_svg, png_w, png_h, pt_w, pt_h, dpi, issues, notes):
     png, pdf = out_svg.with_suffix(".png"), out_svg.with_suffix(".pdf")
     try:
@@ -239,7 +267,7 @@ def export(svg_bytes, out_svg, png_w, png_h, pt_w, pt_h, dpi, issues, notes):
             engine="CairoSVG"
         except (ImportError,OSError,ValueError,RuntimeError):
             engine="PyMuPDF"
-            with fitz.open(stream=svg_bytes,filetype="svg") as source:
+            with fitz.open(stream=fallback_bytes(svg_bytes),filetype="svg") as source:
                 original=source.convert_to_pdf()
             with fitz.open(stream=original,filetype="pdf") as old, fitz.open() as new:
                 page=new.new_page(width=pt_w,height=pt_h)

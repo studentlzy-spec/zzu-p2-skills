@@ -1,0 +1,47 @@
+{
+  "nodes_count": 7,
+  "edges_count": 7,
+  "entities": {
+    "s": {
+      "entity_type": "complex"
+    },
+    "t": {
+      "entity_type": "gene"
+    },
+    "r": {
+      "compartment": "boundary",
+      "spans_boundary": true
+    },
+    "pn": {
+      "compartment": "inner",
+      "state": "M"
+    }
+  },
+  "branches": {
+    "s": [
+      "bp",
+      "sp"
+    ]
+  },
+  "feedback": [
+    [
+      "sp",
+      "back"
+    ]
+  ],
+  "connections": {
+    "pt": {
+      "src": "p",
+      "dst": "pn",
+      "relation": "transport"
+    },
+    "back": {
+      "src": "p",
+      "dst": "s",
+      "relation": "inhibition"
+    }
+  },
+  "labels": {
+    "b": "0.80 au"
+  }
+}

@@ -1,34 +1,66 @@
-# 已给定概念图的版式与导出检查
+# 通路图符号、区室和版本核验
 
-只对有明确来源、已给定内容的非敏感概念图做版式检查与可逆修订。保留原图的图层、文字、线型、图例和位置记录。不得设计或推导生物过程，不处理实验操作、病原、毒素或高风险材料。
+版本 2.0。适用于有来源材料的可编辑科研图。要求 Python 3.10+，依赖列在 requirements.txt 中，可在允许安装的环境运行 `python3 -m pip install -r requirements.txt`。可选 CairoSVG，另有 PyMuPDF 渲染路径。使用本机获许可的字体。中文环境可安装 fonts-noto-cjk 后用 `fc-match 'Noto Sans CJK SC'` 确认，再在计划的 font 中指定字体并逐字复查。源代码、图元和下列合成示例随本目录维护。无网络调用。
 
-独立工具包 1.1。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。CairoSVG 可作为可选矢量渲染器。文字指标和复杂图元须目检，额外字体依操作系统提供。 仅用于非敏感材料。
-
-## 最小调用
-
-下列命令在本目录和全新的 demo 目录下运行，示例是合成数据。
+## 独立运行
 
 ```sh
-python3 scripts/scene.py examples/scene.json demo/work
-python3 scripts/deliver.py demo/work/scene.svg demo/out --stem figure --dpi 150
+python3 scripts/atlas.py examples/input.json --case examples/case.json --work demo/work --out demo/out
+python3 examples/replay.py
+python3 examples/verify.py
 ```
 
-示例的两条反向连线从中部矩形的上下两边绕过。示例输出包括 figure.svg、figure.png、figure.pdf 和 figure.audit.json。
+示例输出包括可拆分的 figure.svg、等尺寸 figure.pdf、300 dpi 的 figure.png、source-map.json、bindings.json、revision.json、figure-plan.json 和带原合同字段的 result.json。重建时用新目录。示例仅为虚构符号，7 个实体状态、4 个空间区域、两支和一条回边。读图时从 S 沿两支分别走，再看哪个状态通过 T 端回到 S。replay.py 将标题改在工作副本，验证旧文件逐字节不变。随后在合成 SVG 的一条线之上加白色矩形，端点和图元 ID 全部未变，仍能在实际导出的像素上发现缺线。脚本还分别检查错区室、错符号、错分支、反馈断开和实体类型互换。
 
-## 接入实际任务
+## 图形约定
 
-读 SKILL.md、DELIVERY.md。仅依据实际输入和目标格式，替换示例参数。审计文件会记录程序能够检查的部分，原始数据、语义和科学结论需独立复核。输入不符时先核对路径、列或对象名、单位和图层，缺依赖时保留可编辑成果并明示限制。若需维护，改动后重新运行同一示例并比较导出与审计文件。
+每条 nodes 记录 canonical、entity_type、ref、label、id 和 box。物种、别名、状态、条件分别为 species、aliases、state、condition。蛋白使用圆角框，基因使用小圆角框，italic 仅按原始命名规范设置。复合物使用双边框，members 给原始成员清单，来源未给时 members_unknown 另作说明。每个区室使用 groups 的唯一 id，节点指定 compartment。边界区可加 axis_x 并在确有依据的节点启用 spans_boundary。
 
-## 1.1 复测 · 本地 SVG 引用与可逆编辑
+|edges.relation|kind 与图例|意义限制|
+|---|---|---|
+|binding 或 association|plain，无箭头|不能用作有向反馈的证据|
+|activation|arrow，实心箭头|明确方向，注明条件和是否直接|
+|inhibition|stop，T 形终点|端杠落在被抑制对象一侧|
+|modification|modify，菱形终点并写 label|修饰类型来自材料，不隐含正负调控|
+|transport|transfer，双箭头符号|两端标明来源和目的区室，核对同一身份|
+|recruitment|recruit，虚线箭头|用文字与推测性关系区分|
+|proposed|dashed，虚线及不确定性标签|保留假说范围，不表述成观察结果|
 
-查看审计的 `references.items`，核实相关图元在源文件中存在且唯一。`changes` 可用于追溯。复杂 CSS、渲染器差异和语义正确性仍要人工检查。
+图例与线型必须在本次图中有定义。固定图例约定优先，必要时在工作副本一并适配图元和核查规则。上方色块映射 classes，若数据由源表提供，node_table 对应记录的 label、class、value、unit 用原值读回。也可用 amount、unit、data_ref 记录精确带单位文字。must_include 支持 entities 指定类型与区室、branches 指定各有向出口 ID、feedback 指定按环路顺序的边 ID 列表、exclude 指定明确禁画内容。requirements_file 可指定输入目录下已有的独立清单。图面可见性抽检记录在 compliance_checks.actual.pixel_check 中。抽样不能覆盖全部像素，需和真实截图或 PDF 对照。
 
-在本目录运行 `python3 examples/verify.py`。它在临时目录生成合成输入，调用实际脚本并重开产物。退出码 0 且末行出现 PASS 表示样例通过。此命令仅供维护与自检。
+## 输入字典
 
-在办公流程源图中加入不存在的填充引用 `url(#gone)`。旧版未标记引用缺失，新版记录引用图元、属性与目标。另把 Review A 改为 Review B，变更记录保留修改前后的文字。
+|字段|规则|
+|---|---|
+|title、title_ref、claim、boundary|标题、标题证据、主结论及边界。省略项写 omissions，假设与冲突写 uncertainty|
+|citations|原文证据列表。id 唯一。file 是输入根内相对文件。locator 指页、图、行、表格等。PDF 另给 page。quote 按连续文字核查，observation 供视觉证据，sha256 可锁版本|
+|nodes|id、label、box、ref。坐标为左上 x、y、宽、高。symbol 可用 sensor、lens、display、document、storage、junction、stage。仅在语义吻合时用。分行用 JSON 换行符|
+|edges|id、src、dst、ref、relation、basis。从 encoding 取 kind 或直接写 kind。可选 label、src_side、dst_side、clearance。四侧为 left/right/top/bottom。侧边按中心出入|
+|legend、classes|每种实际用到的线型给出唯一解释。分类映射每项需 label 和 fill。画色块和节点使用同一键。不可只靠颜色区分语义|
+|groups|id、label、box、members、ref 表示单层明确归属。更多层用自定义具名 SVG 组并核查祖先|
+|node_table|file 为 CSV/TSV。列 id,label,class,value,unit 由 columns 指定别名。节点按 id 或 row_id 精确读取，保留原始小数位。新类先核实再扩展 classes。子集选择给 excluded_reason|
+|must_include|按工单独立填写 nodes、edges 的 ID 列表、nodes_count、edges_count、labels、connections 等。不要把成品倒推作为标准|
+|workorder、order_assert|可选工单相对路径和需要逐键比对的原始键值。未知结构先读实际 JSON|
+|stem、width、height、width_mm、dpi|文件基名、视图宽高、物理宽和分辨率。PDF 宽点数为毫米乘 72 再除以 25.4，PNG 宽将 72 换为 dpi 取整。字号点数按视图和实际宽换算|
 
-比较对象为本工具的 1.0 与 1.1 版，无法据此推算正式案例或基础 Agent 的得分。
+## 原件修订示例
 
-## 在实际材料上复用
+假定前述示例已经生成，输入目录包含原件和实际修订指令。以下是示例字段，替换为实际文件和工单。
 
-运行 `python3 scripts/bindings.py demo/out/figure.svg demo/work/links.json demo/out/bindings.json`。若使用其他目录或文件名，改为实际路径。逐个源位置核对显示内容和直接属性。
+```json
+{
+  "source_svg":"artifacts/original.svg",
+  "change_reason":"Correct the heading only",
+  "claim":"Revised heading",
+  "boundary":"No other content changed",
+  "citations":[{"id":"order","file":"task.md","locator":"heading instruction","quote":"Revised heading"}],
+  "edits":[{"id":"heading","text":"Revised heading"}],
+  "bindings":[{"id":"heading","text":"Revised heading","ref":"order"}]
+}
+```
+
+使用与生成相同的 atlas.py 命令，传入真实 --case 和 --root。attrs 只写需改属性。绑定可写 attrs、parent、legend_id 和 channel。对已有正交图可登记 nodes 的 box_id、edges 的 wire_id 做几何反查。没有登记这些字段的外部路径只能逐项看图。before.svg 与原始摘要供回退。重跑 --verify 时核对计划、来源、导出摘要和逐项 XML 差异。replay.py 实际修改一处文字，再人为改动非授权颜色，检查能否发现。
+
+## 边界和维护
+
+普通矩形、单层父组、简单正交连线和本地文本可用集成路径。端口方向与箭头端符检查限于声明的同一坐标系。自定义曲线、带变换或无 ID 的原件、EPS/TIFF、专色与嵌字要求按 DELIVERY.md 走专用工具并看真实输出。静态引用命中、字体名称或 XML 正确均不证明科学解释和最终可读性。复杂比例、插图和表格按实际来源在可编辑图元上处理。文字超框时改断行或布局。无可行路径时增加节点间距或调换路由次序。原图缺失则说明缺口，保留能核实的部分。维护新图元或线型时同步改 symbols.py、scene.py、layout.py、subject.py 及示例。
