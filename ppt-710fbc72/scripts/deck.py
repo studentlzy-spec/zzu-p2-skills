@@ -14,7 +14,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import Part
 from pptx.oxml.ns import qn
 from pptx.parts.chart import ChartPart
-from pptx.util import Emu, Inches
+from pptx.util import Emu, Inches, Pt
 
 EMU = 914400
 CHART_CT = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
@@ -148,14 +148,24 @@ def copy_chart(slide, package, old_chart, box):
             "chart_sha256": hashlib.sha256(new_chart.blob).hexdigest(),
             "workbook_sha256": hashlib.sha256(new_wb.blob).hexdigest()}
     return shape, info
-def notes_for(sp, mode, src=None):
+def notes_for(sp, mode, src=None, qa=None):
     parts = []
     if sp.get("notes"): parts.append(str(sp["notes"]))
     ev = as_list(sp.get("evidence"))
     if ev: parts.append("Evidence: " + "; ".join(map(str, ev)))
     if sp.get("limit"): parts.append("Limitations: " + str(sp["limit"]))
+    if mode in ("new", "adapt"):
+        if sp.get("takeaway"): parts.append("Takeaway: " + str(sp["takeaway"]))
+        if sp.get("transition"): parts.append("Transition: " + str(sp["transition"]))
+        for q in qa or []:
+            line = "Q&A: " + str(q["question"]) + " | A: " + str(q["answer"])
+            if q.get("ref") not in (None, ""): line += " | Ref: " + str(q["ref"])
+            parts.append(line)
     if mode == "adapt" and src: parts.append("Source: slide %s" % src)
-    return "\n".join(parts)
+    seen, out = set(), []
+    for p in parts:
+        if p not in seen: seen.add(p); out.append(p)
+    return "\n".join(out)
 def overflow(slide, sw, sh):
     bad = []
     for s in shapes(slide.shapes):
@@ -175,7 +185,7 @@ def layout_idx(prs, slide):
 
 def body_fig_overlap(slide):
     pic = next((s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE), None)
-    return overlap(find_ph(slide, BODY), pic)
+    return any(overlap(t,pic) for t in slide.shapes if t.has_text_frame and t.text.strip() and t.is_placeholder and ptype(t) in BODY)
 def page_record(prs, slide, index, seconds, sp=None, old=None):
     title, body = actual_tb(slide)
     if sp:
@@ -208,7 +218,7 @@ def cmd_inspect(path):
     for i, s in enumerate(prs.slides):
         out["slides"].append({"index": i + 1, "slide_id": s.slide_id, "layout_index": layout_idx(prs, s),"master":str(s.slide_layout.slide_master.part.partname),
                               "layout": s.slide_layout.name, "texts": texts(s), "notes": notes_of(s),
-                              "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),**geo(sh)) for sh in shapes(s.shapes)]})
+                              "shapes": [sh.name for sh in shapes(s.shapes)],"objects":[dict(id=sh.shape_id,name=sh.name,kind=str(sh.shape_type),text=sh.text if sh.has_text_frame else None,chart=sh.has_chart,**geo(sh)) for sh in shapes(s.shapes)]})
     print(json.dumps(out, ensure_ascii=False, indent=2))
 def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None):
     sw, sh = int(prs.slide_width), int(prs.slide_height)
@@ -227,104 +237,76 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None
         title, body = str(sp.get("title") or ""), sp.get("body") or []
         if not isinstance(body, list): body, dev = [str(body)], dev + ["body was not a list; wrapped as one paragraph"]
         tph, bph = find_ph(slide, TITLE), find_ph(slide, BODY)
+        slots={p.placeholder_format.idx:p for p in slide.placeholders}
+        if sp.get("body_idx") is not None:
+            ph=slots.get(sp["body_idx"])
+            if ph is None or ptype(ph) not in BODY:
+                reasons.append(f"Slide {i+1} unavailable body_idx")
+            else: bph=ph
         if tph is not None: set_lines(tph.text_frame, [title])
         else:
             add_box(slide, Inches(0.6), Inches(0.3), sw - Inches(1.2), Inches(0.9)).text_frame.text = title
             dev.append("title placeholder missing; added text box")
         body_left, body_top, body_w, body_h = Inches(0.6), Inches(1.35), sw - Inches(1.2), sh - Inches(1.85)
         if tph is not None and tph.top is not None and tph.height is not None: body_top=max(body_top,tph.top+tph.height+Inches(0.09))
-        fig, fig_path, fig_info = None, resolve(base_dir, sp.get("figure")), None
-        pic_id = sp.get("source_picture_id")
-        chart_id = sp.get("source_chart_id")
-        has_figure, has_pic, has_chart = bool(sp.get("figure")), pic_id is not None, chart_id is not None
-        if int(has_figure) + int(has_pic) + int(has_chart) > 1:
-            msg = "slide %d: figure, source_picture_id and source_chart_id are mutually exclusive" % (i + 1)
-            reasons.append(msg); dev.append(msg)
-        elif has_chart:
-            if mode != "adapt":
-                msg = "slide %d: source_chart_id is only valid in adapt mode" % (i + 1)
-                reasons.append(msg); dev.append(msg)
-            elif not isinstance(chart_id, int) or isinstance(chart_id, bool):
-                msg = "slide %d: source_chart_id must be an integer shape ID, got %r" % (i + 1, chart_id)
-                reasons.append(msg); dev.append(msg)
-            elif type(src) is not int or not (1 <= src <= len(old)):
-                msg = "slide %d: source_chart_id needs a valid source_slide" % (i + 1)
-                reasons.append(msg); dev.append(msg)
-            else:
-                matches = [x for x in src_prs.slides[src - 1].shapes if x.shape_id == chart_id]
-                if not matches:
-                    msg = "slide %d: source_chart_id %d not found on source slide %d" % (i + 1, chart_id, src)
-                    reasons.append(msg); dev.append(msg)
-                elif len(matches) > 1:
-                    msg = "slide %d: source_chart_id %d is ambiguous (%d matches)" % (i + 1, chart_id, len(matches))
-                    reasons.append(msg); dev.append(msg)
-                elif not getattr(matches[0], "has_chart", False):
-                    msg = "slide %d: source_chart_id %d is %s, not a native chart" % (i + 1, chart_id, matches[0].shape_type)
-                    reasons.append(msg); dev.append(msg)
-                else:
-                    body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
-                    box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
-                    try:
-                        fig, fig_info = copy_chart(slide, prs.part.package, matches[0], box)
-                    except ValueError as e:
-                        msg = "slide %d: cannot migrate source chart %d: %s" % (i + 1, chart_id, e)
-                        reasons.append(msg); dev.append(msg)
-                    except Exception as e:
-                        msg = "slide %d: cannot place source chart %d: %s" % (i + 1, chart_id, e)
-                        reasons.append(msg); dev.append(msg)
-        elif has_pic:
-            if mode != "adapt":
-                msg = "slide %d: source_picture_id is only valid in adapt mode" % (i + 1)
-                reasons.append(msg); dev.append(msg)
-            elif not isinstance(pic_id, int) or isinstance(pic_id, bool):
-                msg = "slide %d: source_picture_id must be an integer shape ID, got %r" % (i + 1, pic_id)
-                reasons.append(msg); dev.append(msg)
-            elif type(src) is not int or not (1 <= src <= len(old)):
-                msg = "slide %d: source_picture_id needs a valid source_slide" % (i + 1)
-                reasons.append(msg); dev.append(msg)
-            else:
-                matches = [x for x in src_prs.slides[src - 1].shapes if x.shape_id == pic_id]
-                if not matches:
-                    msg = "slide %d: source_picture_id %d not found on source slide %d" % (i + 1, pic_id, src)
-                    reasons.append(msg); dev.append(msg)
-                elif len(matches) > 1:
-                    msg = "slide %d: source_picture_id %d is ambiguous (%d matches)" % (i + 1, pic_id, len(matches))
-                    reasons.append(msg); dev.append(msg)
-                else:
-                    pic = matches[0]
-                    crop = ("crop_left", "crop_top", "crop_right", "crop_bottom")
-                    if pic.shape_type != MSO_SHAPE_TYPE.PICTURE:
-                        msg = "slide %d: source_picture_id %d is %s, not a native picture" % (i + 1, pic_id, pic.shape_type)
-                        reasons.append(msg); dev.append(msg)
-                    elif any(getattr(pic, k, 0) for k in crop):
-                        msg = "slide %d: source picture %d is cropped; cannot copy exact bytes" % (i + 1, pic_id)
-                        reasons.append(msg); dev.append(msg)
-                    elif getattr(pic, "rotation", 0):
-                        msg = "slide %d: source picture %d is rotated; cannot copy unrotated" % (i + 1, pic_id)
-                        reasons.append(msg); dev.append(msg)
-                    else:
-                        try: blob = pic.image.blob
-                        except Exception as e:
-                            blob = None; msg = "slide %d: cannot read source picture %d bytes: %s" % (i + 1, pic_id, e)
-                            reasons.append(msg); dev.append(msg)
-                        if blob is not None:
-                            body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
-                            box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
-                            try:
-                                fig = add_picture(slide, BytesIO(blob), box)
-                                fig_info = {"source_picture_id": pic_id, "sha256": hashlib.sha256(blob).hexdigest()}
-                            except Exception as e:
-                                msg = "slide %d: cannot place source picture %d: %s" % (i + 1, pic_id, e)
-                                reasons.append(msg); dev.append(msg)
-        elif sp.get("figure") and (fig_path is None or not fig_path.exists()):
+        fig, fig_path = None, resolve(base_dir, sp.get("figure"))
+        sid=sp.get('source_picture_id');cid=sp.get('source_chart_id')
+        migrating=sid is not None or cid is not None
+        if sum((sid is not None,cid is not None,bool(sp.get("chart")),bool(sp.get("figure"))))>1:
+            raise BuildError("Choose exactly one source for a slot.")
+        if migrating and mode!="adapt":raise BuildError("Source media migration requires adapt mode")
+        fig_info=None
+        if sp.get("figure") and (fig_path is None or not fig_path.exists()):
             msg = "slide %d: missing figure %s" % (i + 1, sp.get("figure"))
             reasons.append(msg); missing.append(msg); dev.append(msg)
-        elif fig_path is not None:
-            body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
-            box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
+        elif fig_path is not None or sp.get('chart') or migrating:
+            if fig_path is not None and sp.get('chart'): raise BuildError('Use separate slots for a chart and source image')
+            # Use a real second content/picture slot where possible. Split only within a single usable body.
+            available=[p for p in slots.values() if p is not bph and p._element is not getattr(bph,'_element',None)
+                       and ptype(p) in {'PICTURE','OBJECT','BODY'} and p.width and p.height]
+            right=slots.get(sp.get('figure_idx')) if 'figure_idx' in sp else next((p for p in available if not overlap(p,bph)),None)
+            if right is not None and (right not in available or overlap(right,bph)):
+                right=None
+                reasons.append(f"Slide {i+1}: bad figure slot; review fallback")
+            if bph is not None and bph.width and bph.height:
+                body_left,body_top,body_w,body_h=(bph.left,bph.top,bph.width,bph.height)
+            c_space=Inches(.65 if sp.get("caption") else .04)
+            if right is not None:
+                box=(right.left,right.top,right.width,right.height-c_space)
+            else:
+                portion=float(sp.get("text_fraction",.42))
+                if not .2<=portion<=.8: raise BuildError("text_fraction must be within 0.2–0.8")
+                full=body_w
+                body_w=int(full*portion)
+                box=(int(body_left+body_w+Inches(.18)),int(body_top),int(full-body_w-Inches(.18)),int(body_h-c_space))
+                dev.append("Used a split within the content bounds; review footer and gutters")
+            if min(box[2:])<=0: raise BuildError("Insufficient space for paper panel and caption")
             try:
-                fig = add_picture(slide, fig_path, box)
-                fig_info = {"path": str(fig_path), "sha256": sha(fig_path)}
+                import native
+                if migrating:
+                    selector=cid if cid is not None else sid
+                    source_obj,=[o for o in src_prs.slides[src-1].shapes if o.shape_id==selector]
+                    if cid is not None:
+                        if not source_obj.has_chart:raise ValueError('Original shape is not a native chart')
+                        fig,fig_info=copy_chart(slide,prs.part.package,source_obj,box)
+                    else:
+                        if source_obj.shape_type!=MSO_SHAPE_TYPE.PICTURE or any(getattr(source_obj,attr,0) for attr in ('rotation','crop_left','crop_top','crop_right','crop_bottom')):
+                            raise ValueError('Preserve crop and rotation manually on the original panel')
+                        image=source_obj.image.blob
+                        fig=add_picture(slide,BytesIO(image),box)
+                        fig_info=dict(source_picture_id=sid,sha256=hashlib.sha256(image).hexdigest())
+                else:
+                    fig=native.place(slide,box,sp['chart']) if sp.get('chart') else add_picture(slide,fig_path,box)
+                fig.name='Source panel '+str(i+1)
+                if right is not None:
+                    import copy
+                    ph=right._element.find('.//'+qn('p:ph'))
+                    meta=fig._element.find('.//'+qn('p:nvPr'))
+                    if ph is not None and meta is not None:
+                        meta.append(copy.deepcopy(ph))
+                        right._element.getparent().remove(right._element)
+                    else:dev.append('Panel is positioned on an existing slot. Inspect native placeholder link.')
+
             except Exception as e:
                 msg = "slide %d: cannot place figure: %s" % (i + 1, e); reasons.append(msg); dev.append(msg)
         if bph is not None:
@@ -337,12 +319,58 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, src_prs=None
         if sp.get("caption"):
             if fig is None: dev.append("caption supplied without a placed figure")
             else:
-                top = min(int(fig.top + fig.height + Inches(0.08)), sh - Inches(0.42))
-                add_box(slide, int(fig.left), top, int(fig.width), Inches(0.35)).text_frame.text = str(sp["caption"])
+                top = int(fig.top + fig.height + Inches(0.05))
+                cap=add_box(slide, int(box[0]), top, int(box[2]), Inches(.55))
+                cap.name="Source caption "+str(i+1)
+                cap.text_frame.word_wrap=True
+                cap.text_frame.text=str(sp["caption"])
+                cap.text_frame.paragraphs[0].font.size=Pt(float(sp.get("caption_pt",13)))
+                fig.name="Source panel "+str(i+1)
+        if sp.get("footer_text") or sp.get("page_number"):
+            import consistency
+            consistency.footer(slide,sp,i+1,dev)
         nt = notes_for(sp, mode, src)
         if nt: slide.notes_slide.notes_text_frame.text = nt
-        pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev, "figure": fig_info})
+        pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev,"figure":fig_info})
     return pages
+def apply_replacements(slide, rules, dev, changes, slide_no, patch_names):
+    if not isinstance(rules, list):
+        dev.append("replacements is not a list"); return
+    seen = set()
+    for k, r in enumerate(rules, 1):
+        tag = "replacement %d" % k
+        if not isinstance(r, dict):
+            dev.append(tag + " is not an object"); continue
+        sid, before, after = r.get("shape_id"), r.get("before"), r.get("after")
+        if sid is None or before is None or after is None:
+            dev.append(tag + " needs shape_id, before and after"); continue
+        if isinstance(sid, bool) or not isinstance(sid, int):
+            dev.append(tag + ": shape_id must be an integer"); continue
+        if not isinstance(before, str) or not before:
+            dev.append(tag + ": before must be a non-empty string"); continue
+        if not isinstance(after, str) or any(c in after for c in "\r\n\v"):
+            dev.append(tag + ": after must be a single-line string"); continue
+        key = (sid, before)
+        if key in seen:
+            dev.append(tag + ": duplicate shape_id/before selector %r" % before); continue
+        seen.add(key)
+        found = [s for s in slide.shapes if getattr(s, "shape_id", None) == sid]
+        if not found:
+            dev.append(tag + ": no top-level shape with id %d" % sid); continue
+        if len(found) > 1:
+            dev.append(tag + ": shape id %d is ambiguous (%d matches)" % (sid, len(found))); continue
+        sh = found[0]
+        if not getattr(sh, "has_text_frame", False):
+            dev.append(tag + ": shape id %d has no text frame" % sid); continue
+        if sh.name in patch_names:
+            dev.append(tag + ": conflicts with named patch on %s; edit that shape with one method only" % sh.name); continue
+        from runpatch import replace_in_frame
+        try:
+            change=replace_in_frame(sh.text_frame,before,after)
+            if not change['touched']:dev.append(tag+' has no effect')
+            else:changes.append(dict(slide=slide_no,shape_id=sid,name=sh.name,**change))
+        except ValueError as exc:dev.append(tag+' shape '+str(sid)+' '+str(exc))
+
 def build_edit(prs, slides, audit):
     mapping = {}
     for j, sp in enumerate(slides):
@@ -374,18 +402,25 @@ def build_edit(prs, slides, audit):
                         dev.append("multiple formatted runs in "+name+" — review manually")
                         continue
                     audit.setdefault("changes",[]).append(dict(slide=i+1,name=name,before=before,after=tf.text))
+            if sp.get("replacements") is not None:
+                names = set(patch) if isinstance(patch, dict) else set()
+                apply_replacements(slide, sp.get("replacements"), dev, audit.setdefault("changes", []), i + 1, names)
             nt = notes_for(sp, "edit") if sp.get("notes") else ""
             if nt: slide.notes_slide.notes_text_frame.text = nt
+            if sp.get("chart"):
+                import revise
+                try:revise.replace_chart(slide,sp,audit.setdefault("changes",[]),i+1)
+                except Exception as exc:dev.append("chart correction: "+str(exc))
         rec = page_record(prs, slide, i + 1, as_int((sp or {}).get("seconds")), sp)
         if sp is not None and rec["source_slide"] is None: rec["source_slide"] = i + 1
         rec["deviations"] = dev
         audit["slides"].append(rec)
         audit["reasons"].extend("slide %d: %s" % (i + 1, d) for d in dev)
-    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides)
+    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides if not sp.get("backup"))
 def cmd_build(plan_path, outdir):
     plan_path, outdir = Path(plan_path), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    out_file = outdir / "talk.pptx"
+    out_file = outdir / "presentation.pptx"
     audit_path, audit = outdir / "deck-audit.json", {
         "status": "partial", "plan": str(plan_path), "output": str(out_file), "reasons": [],
         "deviations": [], "missing_inputs": [], "slides": [], "reopen_ok": False}
@@ -405,7 +440,7 @@ def cmd_build(plan_path, outdir):
         if plan.get("count") is not None and plan["count"] != len(slides):
             audit["reasons"].append("plan.count %r != %d slide entries" % (plan["count"], len(slides)))
         base = src if mode == "edit" else (tpl or src)
-        for p in (base, src):
+        for p in (base, src, tpl):
             if p is not None and (out_file.resolve()==p.resolve() or (out_file.exists() and out_file.samefile(p))):
                 raise BuildError("output would overwrite input: %s" % p)
         if base is None:
@@ -428,7 +463,7 @@ def cmd_build(plan_path, outdir):
                 rec = page_record(prs, p["slide"], i + 1, p["seconds"], p["plan"], old_texts)
                 rec["deviations"] = p["dev"]
                 if p.get("figure"): rec["figure"] = p["figure"]
-                audit["slides"].append(rec); total += p["seconds"]
+                audit["slides"].append(rec); total += 0 if p["plan"].get("backup") else p["seconds"]
             audit["time_seconds"]["slide_total"] = total
             if plan.get("seconds") is not None and plan["seconds"] != total:
                 audit["deviations"].append("planned seconds %r != slide total %d" % (plan["seconds"], total))

@@ -37,7 +37,7 @@ def verify(t):
     plan=dict(mode='adapt',count=1,seconds=30,template='theme.pptx',source='start.pptx',slides=[dict(source_slide=1,layout=1,title='Two intervals',body=['8 to 6 min'],notes='Explain the paired records.',seconds=30,evidence=['p.1, chart'],source_picture_id=img.shape_id,caption='Fig. 1   Review times')])
     before=(t/'start.pptx').read_bytes()
     invoke('deck','build',put(t/'plan.json',plan),out,code=0)
-    s=Presentation(out/'talk.pptx').slides[0]
+    s=Presentation(out/'presentation.pptx').slides[0]
     assert s.slide_layout.name=='Workshop Layout'
     assert before==(t/'start.pptx').read_bytes()
     pics=[sh for sh in s.shapes if sh.shape_type==13]
@@ -49,7 +49,7 @@ def verify(t):
     from io import BytesIO
     raw=BytesIO()
     Image.new("RGB",(10,10),"red").save(raw,format="PNG")
-    with ZipFile(out/'talk.pptx') as data, ZipFile(swapped/'talk.pptx','w') as corrupted:
+    with ZipFile(out/'presentation.pptx') as data, ZipFile(swapped/'presentation.pptx','w') as corrupted:
         for name in data.namelist():
             corrupted.writestr(name,raw.getvalue() if name.startswith("ppt/media/") else data.read(name))
     invoke('compare',t/'plan.json',swapped,code=1)

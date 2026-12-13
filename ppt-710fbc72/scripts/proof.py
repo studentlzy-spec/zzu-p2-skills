@@ -32,7 +32,20 @@ def verify_slide(page,deck,number,log):
         if token and token not in actual:
             missing.append(dict(shape_id=sid,excerpt=line[:120]))
     if missing:log["issues"].append(f"Page {number}: check missing or outlined text in {len(missing)} fragment(s)")
+    spans=[sp for block in page.get_text('dict')['blocks'] for row in block.get('lines',[]) for sp in row['spans'] if sp['text'].strip()]
+    if '\ufffd' in actual:log['issues'].append(f'Page {number}: replacement glyph in PDF')
+    risk=[]
+    for i,sp in enumerate(spans):
+        box=fitz.Rect(sp['bbox'])
+        if box.x0<-1 or box.y0<-1 or box.x1>w+1 or box.y1>h+1:
+            risk.append(dict(text=sp['text'][:70],check='page edge'))
+        for prev in spans[:i]:
+            other=fitz.Rect(prev['bbox'])
+            if min(box.get_area(),other.get_area())>1 and (box&other).get_area()>.44*min(box.get_area(),other.get_area()):
+                risk.append(dict(text=sp['text'][:70],other=prev['text'][:70],check='possible text overlap'))
     log.setdefault("pages",[]).append(dict(page=number,fragments=len(seen),unmatched=missing,
+        visual_flags=risk[:25],smallest_text_pt=min((round(sp['size'],2) for sp in spans),default=None),
+        fonts=sorted(set(s['font'] for s in spans)),
         pdf_size_pt=list(page.rect)[2:],source_size_pt=[w,h],
         text_layer=bool(actual),scope="Text frames and table cells. Inspect charts, images and glyphs separately."))
 

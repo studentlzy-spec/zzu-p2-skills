@@ -35,7 +35,7 @@ def inventory(slide):
 
 def compare(plan,folder):
     p=json.loads(plan.read_text(encoding='utf8'))
-    out=folder/'talk.pptx'
+    out=folder/'presentation.pptx'
     mode=p['mode']
     result=Presentation(out)
     base=plan.parent/p["source"] if p.get("source") else None
@@ -63,8 +63,33 @@ def compare(plan,folder):
         orig=inventory(before) if before is not None else {}
         delta={k:dict(before=orig.get(k),after=new.get(k)) for k in sorted(set(orig)|set(new)) if orig.get(k)!=new.get(k)}
         if mode=="edit":
+            expected_text={}
+            selectors=set()
+            rules=row.get("replacements",[])
+            if not isinstance(rules,list):
+                issues.append(f"Page {i} replacements must be a list")
+                rules=[]
+            for num,rule in enumerate(rules,1):
+                if not isinstance(rule,dict):rule={}
+                sid=rule.get("shape_id")
+                k=str(sid)
+                a=orig.get(k,{})
+                current=expected_text.get(k,a.get('text'))
+                old_text,change=rule.get("before"),rule.get("after")
+                if (type(sid)!=int or current is None or not isinstance(old_text,str) or not old_text
+                    or not isinstance(change,str) or current.count(old_text)!=1 or a['name'] in row.get("patch",{})
+                    or (k,old_text) in selectors):
+                    issues.append(f"Page {i} invalid or conflicting replacement {num}")
+                    continue
+                selectors.add((k,old_text))
+                expected_text[k]=current.replace(old_text,change,1)
+            for k,value in expected_text.items():
+                if new.get(k)!=dict(orig[k],text=value):
+                    issues.append(f"Page {i} shape {k} misses the planned replacement or changed other properties")
             for k,entry in delta.items():
                 a,b=entry["before"],entry["after"]
+                if k in expected_text:continue
+                if row.get("chart") and str(row.get("chart_id"))==k and a and b and "chart" in a and "chart" in b and dict(a,chart=b['chart'],workbook=b.get('workbook'))==b:continue
                 if not (a and b and a['name'] in row.get('patch',{}) and dict(a,text=row['patch'][a['name']])==b):
                     issues.append(f'Page {i}, shape {k} outside patch')
             for name,value in row.get('patch',{}).items():
@@ -118,7 +143,7 @@ def compare(plan,folder):
                           charts=[dict(chart=rec.get("chart"),workbook=rec.get("workbook")) for rec in new.values() if "chart" in rec],
                           text_decisions=row.get("text_decisions",{}),deviation=row.get("deviation")))
     if mode=='adapt':
-        expected_charts=sum(1 for r in p["slides"] if r.get("source_chart_id") is not None)
+        expected_charts=sum(1 for r in p["slides"] if r.get("source_chart_id") is not None or r.get("chart"))
         actual_charts=sum(1 for s in result.slides for rec in inventory(s).values() if "chart" in rec)
         if expected_charts!=actual_charts:
             issues.append(f"Chart count mismatch: plan has {expected_charts} source_chart_id entries, output has {actual_charts} charts")
