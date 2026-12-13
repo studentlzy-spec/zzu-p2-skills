@@ -1,33 +1,17 @@
-# 从 CSV 逐行复核科研图表
+# 科研图表与来源索引 3.0.0
 
-每个数据点关联原始行和 SVG 图元。误差类型、横轴种类和单位以原表为准。多系列柱形图按组错开，缺测折线断开，避免隐含插值。
+从表格生成可编辑矢量图，按图元查回原始记录，返修时检查数据是否漂移。Python 3.10+，依赖及版本范围见 requirements.txt。可用 PyPI 时执行 `python3 -m pip install -r requirements.txt`。已有 SVG 的导出可选 CairoSVG，另有 PyMuPDF 后备。不依赖网络服务。默认字体为 Matplotlib 自带 DejaVu Sans。需要中文时在有相应授权的系统字体中选用如 Noto Sans CJK SC，配置 font 并复核实际字形。
 
-独立工具包 1.1。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。CairoSVG 可作为可选矢量渲染器。文字指标和复杂图元须目检，额外字体依操作系统提供。 仅用于非敏感材料。
+## 最小演示
 
-## 最小调用
-
-下列命令在本目录和全新的 demo 目录下运行，示例是合成数据。
+从包根运行，两个数据集均为教学合成。例子不涉及正式测试。
 
 ```sh
-python3 scripts/chart.py examples/demo-spec.json demo/out
+python3 -B scripts/run.py examples/grouped.json --case examples/example-case.json --work demo/work --out demo/figure
+python3 -B scripts/chart.py examples/demo-spec.json demo/line
+python3 -B examples/verify.py
 ```
 
-示例输出 chart.svg、chart.pdf、chart.png、chart-audit.json。6 个合成观测与其 SD 一一对应。
+第一条示例生成 chart.svg、chart.pdf、chart.png、figure-spec.json、chart-audit.json、source-index.json、revision.json 和 result.json。示例预期是两组三个类别共六根柱，六个区间。s0-r1 对应 record.csv 中 A 的 7.1，95% 区间为 5.2 到 9.4。第二系列是 SEM。annotation@1 对应已有比较文本和括号。第二条只画折线并生成审计文件，第三条演示如何避免缺测使时间轴变成等距类别，以及如何保留类别编码前导零。
 
-## 接入实际任务
-
-读 SKILL.md、DELIVERY.md。仅依据实际输入和目标格式，替换示例参数。审计文件会记录程序能够检查的部分，原始数据、语义和科学结论需独立复核。输入不符时先核对路径、列或对象名、单位和图层，缺依赖时保留可编辑成果并明示限制。若需维护，改动后重新运行同一示例并比较导出与审计文件。
-
-## 1.1 复测 · 缺测和类别编码
-
-若 NA 是地名或类别代码，指定 `x_type` 为 `categorical`。若坐标是连续测量，先检查单位与 `mapping`，再按 `exclusions` 回查原始行。
-
-在本目录运行 `python3 examples/verify.py`。它在临时目录生成合成输入，调用实际脚本并重开产物。退出码 0 且末行出现 PASS 表示样例通过。此命令仅供维护与自检。
-
-时间列为 0、1、NA、10。旧版把它们等距排成四类。新版记录缺测行，保留 0、1、10 的实际间距，缺口处断线。另用显式类别模式检查 001、010、050、NA 四个标签。
-
-比较对象为本工具的 1.0 与 1.1 版，无法据此推算正式案例或基础 Agent 的得分。
-
-## 在实际材料上复用
-
-在示例参数文件中加入 `"width_mm":160,"height_mm":95,"font_size_pt":10,"legend":true`，在 series 的条目中加 `"color":"#00676C","marker":"D","linestyle":"--"`。检查 layout.actual、fonts、series 中的 style 和原始行。单位为 mm，figsize 则为英寸，两者择一。
+实际使用请阅读 [SKILL.md](SKILL.md) 和 [DELIVERY.md](DELIVERY.md)。坐标检查专用于本包生成的图，通用 SVG 请走局部返修流程。

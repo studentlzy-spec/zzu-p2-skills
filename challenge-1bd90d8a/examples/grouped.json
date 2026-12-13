@@ -1,0 +1,46 @@
+{
+  "csv": "record.csv",
+  "x": "slot",
+  "xlabel": "Visit",
+  "ylabel": "Elapsed time",
+  "yunit": "min",
+  "series": [
+    {
+      "y": "measure",
+      "lower": "lo",
+      "upper": "hi",
+      "label": "First",
+      "error_type": "ci95",
+      "n": "n"
+    },
+    {
+      "y": "b",
+      "error": "sem",
+      "label": "Second",
+      "error_type": "sem",
+      "n": "n"
+    }
+  ],
+  "title": "Illustrative observations",
+  "kind": "bar",
+  "dpi": 150,
+  "figsize": [
+    8,
+    4.5
+  ],
+  "comparisons": [
+    {
+      "left": [
+        0,
+        1
+      ],
+      "right": [
+        1,
+        1
+      ],
+      "source_row": 1,
+      "column": "annotation",
+      "basis": "Synthetic record. A compares the two expressed series."
+    }
+  ]
+}
