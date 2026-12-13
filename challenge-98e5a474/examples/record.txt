@@ -1,0 +1,2 @@
+Raw frames pass through Buffer to Display. Buffer belongs to the processing stage.
+Hold signal inhibits Buffer intake during a pause. Timing alone does not establish a cause.

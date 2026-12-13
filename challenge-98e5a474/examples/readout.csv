@@ -1,0 +1,5 @@
+id,label,class,value,unit
+input,Raw frames,signal,25.0,Hz
+queue,Buffer,memory,2.0,s
+output,Display,signal,25.0,Hz
+control,Hold signal,control,,

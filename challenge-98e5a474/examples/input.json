@@ -1,0 +1,155 @@
+{
+  "title": "A hold signal pauses intake at the buffer",
+  "title_ref": "hold",
+  "claim": "During a pause the hold acts at buffer intake.",
+  "boundary": "Synthetic illustration. No causal inference from timing or throughputs.",
+  "width": 1000,
+  "height": 520,
+  "width_mm": 200,
+  "dpi": 300,
+  "min_pt": 8,
+  "classes": {
+    "signal": {
+      "label": "Frame stream",
+      "fill": "#ddf3ee"
+    },
+    "memory": {
+      "label": "Storage",
+      "fill": "#e5ecff"
+    },
+    "control": {
+      "label": "Control",
+      "fill": "#ffebd5"
+    }
+  },
+  "node_table": {
+    "file": "readout.csv"
+  },
+  "nodes": [
+    {
+      "id": "input",
+      "box": [
+        46,
+        183,
+        195,
+        78
+      ],
+      "symbol": "document"
+    },
+    {
+      "id": "queue",
+      "box": [
+        402,
+        183,
+        195,
+        78
+      ],
+      "symbol": "storage"
+    },
+    {
+      "id": "output",
+      "box": [
+        758,
+        183,
+        195,
+        78
+      ],
+      "symbol": "display"
+    },
+    {
+      "id": "control",
+      "box": [
+        402,
+        353,
+        195,
+        78
+      ],
+      "symbol": "sensor"
+    }
+  ],
+  "edges": [
+    {
+      "id": "send",
+      "src": "input",
+      "dst": "queue",
+      "ref": "passage",
+      "basis": "Ordered transfer from the first to the second named entity",
+      "relation": "transfer",
+      "label": "frames"
+    },
+    {
+      "id": "show",
+      "src": "queue",
+      "dst": "output",
+      "ref": "passage",
+      "basis": "Display receives the buffered frames",
+      "relation": "transfer",
+      "label": "frames"
+    },
+    {
+      "id": "pause",
+      "src": "control",
+      "dst": "queue",
+      "ref": "hold",
+      "basis": "The hold acts on intake only, under the stated pause condition",
+      "relation": "inhibit",
+      "label": "intake only"
+    }
+  ],
+  "citations": [
+    {
+      "id": "passage",
+      "file": "record.txt",
+      "locator": "line 1",
+      "quote": "Raw frames pass through Buffer to Display. Buffer belongs to the processing stage.",
+      "start": 1,
+      "end": 1
+    },
+    {
+      "id": "hold",
+      "file": "record.txt",
+      "locator": "line 2",
+      "quote": "Hold signal inhibits Buffer intake during a pause. Timing alone does not establish a cause.",
+      "start": 2,
+      "end": 2
+    }
+  ],
+  "groups": [
+    {
+      "id": "stage",
+      "label": "A   Processing",
+      "box": [
+        353,
+        112,
+        293,
+        187
+      ],
+      "members": [
+        "queue"
+      ],
+      "ref": "passage"
+    }
+  ],
+  "encoding": {
+    "transfer": "arrow",
+    "inhibit": "stop"
+  },
+  "legend": {
+    "arrow": "Transfer",
+    "stop": "Inhibition during a pause"
+  },
+  "must_include": {
+    "nodes_count": 4,
+    "edges_count": 3,
+    "inside": {
+      "queue": "stage"
+    },
+    "connections": {
+      "pause": {
+        "src": "control",
+        "dst": "queue",
+        "kind": "stop"
+      }
+    }
+  }
+}
