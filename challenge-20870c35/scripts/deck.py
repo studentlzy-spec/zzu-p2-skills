@@ -10,7 +10,7 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 from pptx.oxml.ns import qn
-from pptx.util import Emu, Inches
+from pptx.util import Emu, Inches, Pt
 
 EMU = 914400
 TITLE = {"TITLE", "CENTER_TITLE", "VERTICAL_TITLE"}
@@ -171,6 +171,12 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, qmap=None):
         title, body = str(sp.get("title") or ""), sp.get("body") or []
         if not isinstance(body, list): body, dev = [str(body)], dev + ["body was not a list; wrapped as one paragraph"]
         tph, bph = find_ph(slide, TITLE), find_ph(slide, BODY)
+        slots={p.placeholder_format.idx:p for p in slide.placeholders}
+        if sp.get("body_idx") is not None:
+            ph=slots.get(sp["body_idx"])
+            if ph is None or ptype(ph) not in BODY:
+                reasons.append(f"Slide {i+1} unavailable body_idx")
+            else: bph=ph
         if tph is not None: set_lines(tph.text_frame, [title])
         else:
             add_box(slide, Inches(0.6), Inches(0.3), sw - Inches(1.2), Inches(0.9)).text_frame.text = title
@@ -181,10 +187,31 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, qmap=None):
         if sp.get("figure") and (fig_path is None or not fig_path.exists()):
             msg = "slide %d: missing figure %s" % (i + 1, sp.get("figure"))
             reasons.append(msg); missing.append(msg); dev.append(msg)
-        elif fig_path is not None:
-            body_left, body_w, body_h = Inches(0.5), int(sw * 0.52)-Inches(0.5), sh - body_top - Inches(0.4)
-            box = (int(sw * 0.55), int(body_top), int(sw * 0.40), int(sh - body_top - Inches(0.75)))
-            try: fig = add_picture(slide, fig_path, box)
+        elif fig_path is not None or sp.get('chart'):
+            if fig_path is not None and sp.get('chart'): raise BuildError('Use separate slots for a chart and source image')
+            # Use a real second content/picture slot where possible. Split only within a single usable body.
+            available=[p for p in slots.values() if p is not bph and p._element is not getattr(bph,'_element',None)
+                       and ptype(p) in {'PICTURE','OBJECT','BODY'} and p.width and p.height]
+            right=slots.get(sp.get('figure_idx')) if 'figure_idx' in sp else next((p for p in available if not overlap(p,bph)),None)
+            if right is not None and (right not in available or overlap(right,bph)):
+                right=None
+                reasons.append(f"Slide {i+1}: bad figure slot; review fallback")
+            if bph is not None and bph.width and bph.height:
+                body_left,body_top,body_w,body_h=(bph.left,bph.top,bph.width,bph.height)
+            c_space=Inches(.65 if sp.get("caption") else .04)
+            if right is not None:
+                box=(right.left,right.top,right.width,right.height-c_space)
+            else:
+                portion=float(sp.get("text_fraction",.42))
+                if not .2<=portion<=.8: raise BuildError("text_fraction must be within 0.2–0.8")
+                full=body_w
+                body_w=int(full*portion)
+                box=(int(body_left+body_w+Inches(.18)),int(body_top),int(full-body_w-Inches(.18)),int(body_h-c_space))
+                dev.append("Used a split within the content bounds; review footer and gutters")
+            if min(box[2:])<=0: raise BuildError("Insufficient space for paper panel and caption")
+            try:
+                import native
+                fig=native.place(slide,box,sp['chart']) if sp.get('chart') else add_picture(slide, fig_path, box)
             except Exception as e:
                 msg = "slide %d: cannot place figure: %s" % (i + 1, e); reasons.append(msg); dev.append(msg)
         if bph is not None:
@@ -197,8 +224,13 @@ def build_pages(prs, slides, mode, base_dir, old, reasons, missing, qmap=None):
         if sp.get("caption"):
             if fig is None: dev.append("caption supplied without a placed figure")
             else:
-                top = min(int(fig.top + fig.height + Inches(0.08)), sh - Inches(0.42))
-                add_box(slide, int(fig.left), top, int(fig.width), Inches(0.35)).text_frame.text = str(sp["caption"])
+                top = int(fig.top + fig.height + Inches(0.05))
+                cap=add_box(slide, int(box[0]), top, int(box[2]), Inches(.55))
+                cap.name="Source caption "+str(i+1)
+                cap.text_frame.word_wrap=True
+                cap.text_frame.text=str(sp["caption"])
+                cap.text_frame.paragraphs[0].font.size=Pt(float(sp.get("caption_pt",13)))
+                fig.name="Source panel "+str(i+1)
         nt = notes_for(sp, mode, src, (qmap or {}).get(i + 1))
         if nt: slide.notes_slide.notes_text_frame.text = nt
         pages.append({"slide": slide, "plan": sp, "seconds": as_int(sp.get("seconds")), "dev": dev})
@@ -241,7 +273,7 @@ def build_edit(prs, slides, audit):
         rec["deviations"] = dev
         audit["slides"].append(rec)
         audit["reasons"].extend("slide %d: %s" % (i + 1, d) for d in dev)
-    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides)
+    audit["time_seconds"]["slide_total"] = sum(as_int((sp or {}).get("seconds")) for sp in slides if not sp.get("backup"))
 def cmd_build(plan_path, outdir):
     plan_path, outdir = Path(plan_path), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -303,7 +335,7 @@ def cmd_build(plan_path, outdir):
             for i, p in enumerate(pages):
                 old_texts = old[p["plan"]["source_slide"] - 1] if mode == "adapt" else None
                 rec = page_record(prs, p["slide"], i + 1, p["seconds"], p["plan"], old_texts)
-                rec["deviations"] = p["dev"]; audit["slides"].append(rec); total += p["seconds"]
+                rec["deviations"] = p["dev"]; audit["slides"].append(rec); total += (0 if p["plan"].get("backup") else p["seconds"])
             audit["time_seconds"]["slide_total"] = total
             if plan.get("seconds") is not None and plan["seconds"] != total:
                 audit["deviations"].append("planned seconds %r != slide total %d" % (plan["seconds"], total))

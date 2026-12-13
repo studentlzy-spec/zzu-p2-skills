@@ -23,6 +23,7 @@ def audit(plan,out):
         n=slide.get("seconds",0)
         if type(n)!=int or n<=0:problems.append(f"Invalid seconds page {i}"); n=0
         if slide.get("notes") and slide["notes"].strip() in slide.get("body",[]):problems.append(f"Page {i} reads a bullet verbatim")
+        if slide.get("backup"):n=0
         timeline.append(dict(slide=i,start=total,end=total+n,takeaway=slide.get("takeaway"),transition=slide.get("transition"),evidence=slide.get("evidence")))
         total+=n
     if total!=p["seconds"]:problems.append(f"Revise the page budget by {p['seconds']-total} seconds")

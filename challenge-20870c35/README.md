@@ -1,36 +1,26 @@
-# 面向指定听众的汇报编排与排练
+# 从同一份研究材料做出两种汇报
 
-让论证顺序服务于目标听众。每页有一句带走的信息、必要证据、讲稿、转场和时长。排练时间轴将总秒数和页码锁定，问答须能指回证据。
+3.0 版。适用于有具体听众、时长、模板、研究材料和答问需求的报告。需要真实证据，不能代替对论文的科学判读。Python 3.10+，使用 PyPI 的 python-pptx、PyMuPDF、openpyxl、lxml 与 Pillow，详见 requirements.txt。渲染用本地 LibreOffice / soffice 或出自当前演示文稿的同版 PDF。字体由系统与模板提供，使用前检查替代与许可。离线可用。
 
-独立工具包 1.1。建议 Python 3.10 以上，依赖来自 PyPI。缺少依赖且环境允许时运行 `python3 -m pip install -r requirements.txt`。幻灯片渲染需可执行的 LibreOffice，或从同一文件实际导出的 PDF。 仅用于非敏感材料。
+## 可运行的最小演示
 
-## 最小调用
-
-下列命令在本目录和全新的 demo 目录下运行，示例是合成数据。
+在本包根目录运行，使用独立工作目录。依赖未安装且环境允许时先执行 `python3 -m pip install -r requirements.txt`。以下文件全为合成教学材料。
 
 ```sh
-python3 scripts/rehearse.py examples/plan.json demo/out
-python3 scripts/deck.py build examples/plan.json demo/out
-python3 scripts/compare.py examples/plan.json demo/out
-python3 scripts/proof.py demo/out/talk.pptx demo/out
+python3 -B examples/two_talks.py demo
+python3 -B scripts/talk.py run demo/seminar.json --case demo/case.json --work demo/w1 --out demo/teaching
+python3 -B scripts/talk.py run demo/decision.json --case demo/case.json --work demo/w2 --out demo/decision
 ```
 
-示例从无模板的合成计划生成两页 talk.pptx 和审计记录。真实渲染成功后得到 talk.pdf 和逐页 PNG。
+教学例使用 python-pptx 附带的基础模板。真实案例请用指定母版及起始稿。缺少自动渲染器时可先用 build 生成 talk.pptx，以已有 Office 软件导出 PDF 后把 run 改为 verify，附加 --pdf 加实际路径。查看所有页面和备注。示例结果应包括原生演示文件、PDF、每页 PNG、story.json、speaker-cues.md、pages.json、rehearsal.json、comparison.json、render-audit.json 和 result.json。
 
-## 接入实际任务
+| 教学例 | 讲述顺序 | 时间 |
+|---|---|---|
+| 研究方法学习者 | 配对设计、两组读数、外推限制 | 3 页主讲 67 秒，问答 15 秒 |
+| 需要做决策的人 | 先说差距，再说为什么不足以更换流程 | 2 页主讲 45 秒，问答 15 秒 |
 
-读 SKILL.md、DELIVERY.md。仅依据实际输入和目标格式，替换示例参数。审计文件会记录程序能够检查的部分，原始数据、语义和科学结论需独立复核。输入不符时先核对路径、列或对象名、单位和图层，缺依赖时保留可编辑成果并明示限制。若需维护，改动后重新运行同一示例并比较导出与审计文件。
+两版由同一记录构造。讲者视图中的问答及证据应从第 2、3 页随内容移到第 1、2 页。内嵌工作簿保留 8 与 6 两个值，单位为分钟。此处所列秒数是预算。可用 `python3 -B examples/verify.py` 回归旧版两页计划的问答绑定。
 
-## 1.1 复测 · 在演讲者视图复核证据
+## 实际接入
 
-`rehearse.py` 按总秒数和页码核对，`deck.py build` 将计划写入备注。逐页试讲时对照 `rehearsal.json` 中的时间线。这个预算不代表真实语速。
-
-在本目录运行 `python3 examples/verify.py`。它在临时目录生成合成输入，调用实际脚本并重开产物。退出码 0 且末行出现 PASS 表示样例通过。此命令仅供维护与自检。
-
-两页共 60 秒，同一份计划的第 2 页有一组问答。旧版备注缺少转场、结论和问答。重开新版 PPTX 后，问题、回答和出处只出现在第 2 页，结论和转场也在该页。删除引用或用第 20 页替代第 2 页都会触发复核。
-
-比较对象为本工具的 1.0 与 1.1 版，无法据此推算正式案例或基础 Agent 的得分。
-
-## 在实际材料上复用
-
-在 build 后执行 `python3 scripts/rehearse.py examples/plan.json demo/out`，再执行 `python3 scripts/pages.py examples/plan.json demo/out`。从时间线跳到对应页，检查结论、过渡和追问所指的原文。
+按 [SKILL.md](SKILL.md) 读取原始材料、模板约束与听众要求。另见 [DELIVERY.md](DELIVERY.md) 的低层命令。用 talk.py read 读取 PDF 索引，用 deck.py inspect 读原始版式。复杂多图、动画、宏、字体及曲线图需另行核验。更新后在同一份材料上比对实际页面、备注、时序与版式，不用文件存在代替证据。

@@ -61,8 +61,9 @@ def inspect(plan,dest):
         for origin in ev:reverse.setdefault(str(origin),[]).append(no)
         seconds=spec.get('seconds',0)
         if type(seconds)!=int or seconds<=0:issues.append(f"Slide {no} needs a positive duration");seconds=0
+        if spec.get('backup'):seconds=0
         focus=spec.get('takeaway') or spec.get('claim') or spec.get("title") or (title.text if title is not None else None)
-        pages.append(dict(page=no,role=spec.get('role'),claim=focus,evidence=ev,
+        pages.append(dict(page=no,backup=bool(spec.get("backup")),role=spec.get('role'),claim=focus,evidence=ev,
             source_slide=spec.get('source_slide'),selection_reason=spec.get('why'),limit=spec.get('limit'),
             caption=spec.get('caption'),transition=spec.get('transition'),notes=note_text,
             start_second=at,end_second=at+seconds,seconds=seconds,

@@ -31,7 +31,7 @@ def verify(t):
     p["slides"][1]["evidence"]=["Example p.20, Fig.1"]
     p['questions'][0]['ref']='Example p.2'
     invoke('rehearse',put(t/'prefix.json',p),t/'prefix',code=1)
-    p['questions'][0]['ref']='Unrelated p.33' 
+    p['questions'][0]['ref']='Unrelated p.33'
     invoke('rehearse',put(t/'bad.json',p),t/'bad',code=1)
 if __name__=="__main__":
     if not __debug__:raise RuntimeError("Run without optimization to enable checks")
