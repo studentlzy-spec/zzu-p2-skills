@@ -1,0 +1,51 @@
+{
+  "title": "Dye concentration fell by 85% in a synthetic example",
+  "question": {
+    "text": "Can sorbent A reduce dye in water?",
+    "ref": "A"
+  },
+  "method": {
+    "text": "Three runs under one condition: 24 h at pH 7.",
+    "ref": "A"
+  },
+  "result": {
+    "text": "Mean concentration fell from 10.0 to 1.5 mg/L.",
+    "ref": "B"
+  },
+  "conclusion": {
+    "text": "A is a candidate for the tested setting.",
+    "ref": "C"
+  },
+  "boundary": "Selectivity and field performance were not evaluated.",
+  "metric": "Mean concentration",
+  "unit": "mg/L",
+  "points": [
+    {
+      "label": "Initial",
+      "value": "10.0",
+      "ref": "B"
+    },
+    {
+      "label": "Final",
+      "value": "1.5",
+      "ref": "B"
+    }
+  ],
+  "references": {
+    "A": {
+      "file": "synthetic_source.md",
+      "locator": "Design, synthetic example",
+      "quote": "one test condition (24 h, pH 7). The example has three runs."
+    },
+    "B": {
+      "file": "synthetic_source.md",
+      "locator": "Endpoint, concentration",
+      "quote": "The mean initial and final concentrations are 10.0 and 1.5 mg/L,"
+    },
+    "C": {
+      "file": "synthetic_source.md",
+      "locator": "Scope, limits",
+      "quote": "sorbent for this toy setting. Selectivity, field performance, uncertainty and generalization were not evaluated."
+    }
+  }
+}

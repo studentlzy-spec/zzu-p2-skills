@@ -1,0 +1,124 @@
+{
+  "mode": "new",
+  "count": 3,
+  "seconds": 67,
+  "template": "template.pptx",
+  "slides": [
+    {
+      "layout": 1,
+      "role": "design",
+      "title": "What makes this a paired comparison?",
+      "takeaway": "What makes this a paired comparison?",
+      "body": [
+        "The input file was identical.",
+        "Each path was timed once."
+      ],
+      "why": "To interpret the difference, first identify precisely what was timed.",
+      "notes": "Holding the file fixed makes the two durations easier to compare. It does not control for order, prior familiarity or different reviewers.",
+      "transition": "Keep that limitation in mind when we compare elapsed time.",
+      "limit": "One file, no quality ratings.",
+      "seconds": 22,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 1",
+          "start": 1,
+          "end": 1,
+          "quote": "A and B reviewed the same synthetic file once.",
+          "basis": "The file is shared and each path was timed once.",
+          "values": []
+        }
+      ]
+    },
+    {
+      "layout": 3,
+      "role": "result",
+      "title": "B took less time on this file",
+      "takeaway": "B took less time on this file",
+      "body": [
+        "Path A took 8 min.",
+        "Path B took 6 min."
+      ],
+      "why": "Show the observed difference in the original units.",
+      "notes": "The gap is two minutes for this particular file. We can describe the pair, but we cannot tell how much times vary across files.",
+      "transition": "What would we still need to know before acting?",
+      "limit": "One file, no quality ratings.",
+      "seconds": 22,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 2",
+          "start": 2,
+          "end": 2,
+          "quote": "A took 8 min and B took 6 min.",
+          "basis": "These are the two durations explicitly stated for this file.",
+          "values": [
+            "8 min",
+            "6 min"
+          ]
+        }
+      ],
+      "body_idx": 1,
+      "figure_idx": 2,
+      "caption": "Table 1. Review duration in minutes, one file",
+      "chart": {
+        "labels": [
+          "Path A",
+          "Path B"
+        ],
+        "values": [
+          8,
+          6
+        ],
+        "unit": "min",
+        "ref": "brief.txt line 2",
+        "colors": [
+          "#284C70",
+          "#127468"
+        ],
+        "value_tokens": [
+          "8 min",
+          "6 min"
+        ]
+      }
+    },
+    {
+      "layout": 1,
+      "role": "decision",
+      "title": "Speed alone cannot settle the choice",
+      "takeaway": "Speed alone cannot settle the choice",
+      "body": [
+        "One file was reviewed.",
+        "Quality was not assessed."
+      ],
+      "why": "Quality and repeatability remain unmeasured.",
+      "notes": "A faster review may still miss a critical point. Compare both timing and quality across more files before choosing a path.",
+      "transition": "Which quality criterion would matter most?",
+      "limit": "One file, no quality ratings.",
+      "seconds": 23,
+      "materials": [
+        {
+          "file": "brief.txt",
+          "locator": "brief.txt line 3",
+          "start": 3,
+          "end": 3,
+          "quote": "The record covers one file and contains no quality ratings.",
+          "basis": "The source explicitly limits the scope to one file and no ratings.",
+          "values": []
+        }
+      ]
+    }
+  ],
+  "audience": "Research coordinators",
+  "goal": "Decide what this single comparison can show",
+  "workorder": "order.json",
+  "order_map": {
+    "mode": "/mode",
+    "count": "/slide_count",
+    "seconds": "/time_seconds",
+    "audience": "/audience"
+  },
+  "uncertainty": [
+    "One comparison offers no information about variation or quality."
+  ]
+}
