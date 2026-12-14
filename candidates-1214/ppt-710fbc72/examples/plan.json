@@ -1,0 +1,202 @@
+{
+  "mode": "adapt",
+  "source": "source.pptx",
+  "template": "template.pptx",
+  "count": 4,
+  "seconds": 90,
+  "audience": "Archive project committee",
+  "workorder": "order.json",
+  "order_map": {
+    "mode": "/mode",
+    "audience": "/audience",
+    "seconds": "/seconds",
+    "count": "/pages"
+  },
+  "role_layouts": {
+    "opening": [
+      0,
+      0
+    ],
+    "method": [
+      0,
+      1
+    ],
+    "evidence": [
+      0,
+      3
+    ],
+    "conclusion": [
+      0,
+      1
+    ]
+  },
+  "goal": "Decide what can be inferred from one archive search.",
+  "uncertainty": [
+    "Only one archive was assessed."
+  ],
+  "slides": [
+    {
+      "role": "opening",
+      "layout": 0,
+      "master_index": 0,
+      "title_idx": 0,
+      "body_idx": 1,
+      "source_slide": 1,
+      "seconds": 12,
+      "title": "Archive search time",
+      "takeaway": "Archive search time",
+      "body": [
+        "A paired comparison on one archive"
+      ],
+      "notes": "We want to know whether an index helped on this search and what the timings leave open.",
+      "why": "Start with the unit of comparison.",
+      "limit": "Single comparison. Accuracy unknown.",
+      "keep": [
+        "A paired comparison on one archive"
+      ],
+      "change_reason": "Apply the target master while keeping the reported observations and notes.",
+      "materials": [
+        {
+          "file": "source.txt",
+          "locator": "Source note line 1",
+          "quote": "One search was timed with and without an index.",
+          "basis": "Start with the unit of comparison.",
+          "start": 1,
+          "end": 1,
+          "values": []
+        }
+      ],
+      "uniform_background": "#ffffff",
+      "transition": "What was held fixed?"
+    },
+    {
+      "role": "method",
+      "layout": 1,
+      "master_index": 0,
+      "title_idx": 0,
+      "body_idx": 1,
+      "source_slide": 2,
+      "seconds": 22,
+      "title": "One archive, one query",
+      "takeaway": "One archive, one query",
+      "body": [
+        "Both paths used the same query.",
+        "Each path ran once."
+      ],
+      "notes": "The query and the documents stayed fixed. A single run leaves the variation between runs unknown.",
+      "why": "Show the shared input and the limit of the comparison.",
+      "limit": "Single comparison. Accuracy unknown.",
+      "keep": [
+        "Both paths used the same query."
+      ],
+      "change_reason": "Apply the target master while keeping the reported observations and notes.",
+      "materials": [
+        {
+          "file": "source.txt",
+          "locator": "Source note line 2",
+          "quote": "Both paths used the same query on one archive. Each path ran once.",
+          "basis": "Show the shared input and the limit of the comparison.",
+          "start": 2,
+          "end": 2,
+          "values": []
+        }
+      ],
+      "uniform_background": "#ffffff",
+      "transition": "Here are the recorded times.",
+      "footer_text": "Archive research seminar",
+      "page_number": true
+    },
+    {
+      "role": "evidence",
+      "layout": 3,
+      "master_index": 0,
+      "title_idx": 0,
+      "body_idx": 1,
+      "source_slide": 3,
+      "seconds": 32,
+      "title": "The indexed search took 9 minutes",
+      "takeaway": "The indexed search took 9 minutes",
+      "body": [
+        "Base took 12 min.",
+        "Index took 9 min."
+      ],
+      "notes": "The two observed durations differ by three minutes. This pair describes a single archive, so the gap may differ elsewhere.",
+      "why": "Read both durations from the source and retain the original chart.",
+      "limit": "Single comparison. Accuracy unknown.",
+      "keep": [
+        "Base took 12 min."
+      ],
+      "change_reason": "Apply the target master while keeping the reported observations and notes.",
+      "materials": [
+        {
+          "file": "source.txt",
+          "locator": "Source note line 3",
+          "quote": "Figure 1. Base took 12 min. Index took 9 min.",
+          "basis": "Read both durations from the source and retain the original chart.",
+          "start": 3,
+          "end": 3,
+          "values": [
+            "12 min",
+            "9 min"
+          ]
+        }
+      ],
+      "uniform_background": "#ffffff",
+      "transition": "How far can that comparison travel?",
+      "footer_text": "Archive research seminar",
+      "page_number": true,
+      "source_chart_id": 5,
+      "figure_idx": 2,
+      "caption": "Figure 1. Elapsed minutes for the same query",
+      "must_render": [
+        "12 min",
+        "9 min",
+        "Figure 1."
+      ]
+    },
+    {
+      "role": "conclusion",
+      "layout": 1,
+      "master_index": 0,
+      "title_idx": 0,
+      "body_idx": 1,
+      "source_slide": 4,
+      "seconds": 24,
+      "title": "Accuracy remains unmeasured",
+      "takeaway": "Accuracy remains unmeasured",
+      "body": [
+        "The timing covers one archive.",
+        "Compare accuracy before rollout."
+      ],
+      "notes": "A faster search could miss a relevant item. A rollout decision needs an additional comparison of accuracy.",
+      "why": "Distinguish the observed timings from a recommendation.",
+      "limit": "Single comparison. Accuracy unknown.",
+      "keep": [
+        "The timing covers one archive."
+      ],
+      "change_reason": "Apply the target master while keeping the reported observations and notes.",
+      "materials": [
+        {
+          "file": "source.txt",
+          "locator": "Source note line 4",
+          "quote": "The timing covers one archive. Accuracy was not measured.",
+          "basis": "Distinguish the observed timings from a recommendation.",
+          "start": 4,
+          "end": 4,
+          "values": []
+        }
+      ],
+      "uniform_background": "#ffffff",
+      "transition": "What evidence would justify another trial?",
+      "footer_text": "Archive research seminar",
+      "page_number": true,
+      "old_title": "Limitations",
+      "text_decisions": {
+        "2": {
+          "reason": "State the specific missing measurement for the committee.",
+          "replacement": "Accuracy remains unmeasured"
+        }
+      }
+    }
+  ]
+}

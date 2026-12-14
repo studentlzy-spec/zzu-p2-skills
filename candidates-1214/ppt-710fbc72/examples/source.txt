@@ -1,0 +1,4 @@
+One search was timed with and without an index.
+Both paths used the same query on one archive. Each path ran once.
+Figure 1. Base took 12 min. Index took 9 min.
+The timing covers one archive. Accuracy was not measured.

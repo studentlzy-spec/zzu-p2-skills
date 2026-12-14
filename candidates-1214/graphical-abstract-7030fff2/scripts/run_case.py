@@ -53,7 +53,8 @@ def discover_spec(input_dir, explicit):
 
 def choose_names(case, args):
     svg, png, pdf = args.svg_name, args.png_name, args.pdf_name
-    for v in (case.get("output_contract") or {}).values():
+    contract = case.get("output_contract") or {}
+    for v in (contract.values() if isinstance(contract,dict) else ()):
         if not isinstance(v, str):
             continue
         low = v.lower()

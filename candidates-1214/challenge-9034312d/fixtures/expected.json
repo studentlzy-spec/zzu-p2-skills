@@ -1,0 +1,43 @@
+{
+  "required_parts": [
+    "FEED",
+    "PUMP",
+    "REACTOR",
+    "SEP",
+    "CHAR",
+    "WASTE",
+    "DATA"
+  ],
+  "parallel_branches": [
+    {
+      "from": "SEP",
+      "to": [
+        "CHAR",
+        "WASTE"
+      ],
+      "source": "Synthetic diagram, separation panel"
+    }
+  ],
+  "edges": [
+    {
+      "from": "FEED",
+      "to": "PUMP",
+      "rel": "flow"
+    },
+    {
+      "from": "PUMP",
+      "to": "REACTOR",
+      "rel": "flow"
+    },
+    {
+      "from": "REACTOR",
+      "to": "SEP",
+      "rel": "flow"
+    },
+    {
+      "from": "CHAR",
+      "to": "DATA",
+      "rel": "sequence"
+    }
+  ]
+}
