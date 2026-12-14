@@ -1,0 +1,209 @@
+{
+  "title": "Two branches of a receptor response",
+  "subtitle": "Synthetic teaching example     /     Signal transfer, feedback and a change of location",
+  "groups": [
+    {
+      "id": "EXT",
+      "label": "Outside",
+      "evidence": "S1"
+    },
+    {
+      "id": "PM",
+      "label": "Plasma membrane",
+      "type": "membrane",
+      "evidence": "S1"
+    },
+    {
+      "id": "CY",
+      "label": "Cytosol",
+      "evidence": [
+        "S2",
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "id": "NU",
+      "label": "Nucleus",
+      "evidence": "S5"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "L",
+      "label": "Signal L",
+      "type": "ligand",
+      "compartment": "EXT",
+      "col": 1,
+      "evidence": "S1"
+    },
+    {
+      "id": "R",
+      "label": "Receptor R",
+      "type": "protein",
+      "compartment": "PM",
+      "col": 1,
+      "evidence": "S1"
+    },
+    {
+      "id": "B",
+      "label": "Regulator B",
+      "type": "protein",
+      "compartment": "CY",
+      "col": 0,
+      "evidence": "S3"
+    },
+    {
+      "id": "K",
+      "label": "Kinase K",
+      "type": "protein",
+      "compartment": "CY",
+      "col": 1,
+      "evidence": "S2"
+    },
+    {
+      "id": "Fc",
+      "label": "Factor F",
+      "type": "protein",
+      "compartment": "CY",
+      "col": 2,
+      "evidence": "S3",
+      "identity": "F"
+    },
+    {
+      "id": "Fn",
+      "label": "Factor F",
+      "type": "protein",
+      "compartment": "NU",
+      "col": 2,
+      "evidence": "S5",
+      "identity": "F"
+    },
+    {
+      "id": "G",
+      "label": "Gene G",
+      "type": "gene",
+      "compartment": "NU",
+      "col": 1,
+      "evidence": [
+        "S5",
+        "S6"
+      ],
+      "encoding": "up",
+      "value_label": "High  ·  B vs A"
+    }
+  ],
+  "edges": [
+    {
+      "id": "b",
+      "from": "L",
+      "to": "R",
+      "rel": "binding",
+      "evidence": "S1"
+    },
+    {
+      "id": "a",
+      "from": "R",
+      "to": "K",
+      "rel": "activation",
+      "evidence": "S2"
+    },
+    {
+      "id": "c",
+      "from": "K",
+      "to": "Fc",
+      "rel": "modification",
+      "evidence": "S3",
+      "label": "phosphorylates"
+    },
+    {
+      "id": "d",
+      "from": "K",
+      "to": "B",
+      "rel": "activation",
+      "evidence": "S3"
+    },
+    {
+      "id": "e",
+      "from": "B",
+      "to": "R",
+      "rel": "inhibition",
+      "evidence": "S4",
+      "label": "feedback",
+      "feedback": true
+    },
+    {
+      "id": "f",
+      "from": "B",
+      "to": "Fc",
+      "rel": "association",
+      "evidence": "S4",
+      "uncertain": true
+    },
+    {
+      "id": "g",
+      "from": "Fc",
+      "to": "Fn",
+      "rel": "transport",
+      "evidence": "S5"
+    },
+    {
+      "id": "h",
+      "from": "Fn",
+      "to": "G",
+      "rel": "activation",
+      "evidence": "S5",
+      "label": "transcription"
+    }
+  ],
+  "encodings": [
+    {
+      "id": "up",
+      "label": "High in B vs A",
+      "fill": "#BFEBE0",
+      "evidence": "S6"
+    }
+  ],
+  "citations": [
+    {
+      "id": "S1",
+      "file": "source.txt",
+      "locator": "line 2",
+      "quote": "A soluble signal L binds"
+    },
+    {
+      "id": "S2",
+      "file": "source.txt",
+      "locator": "line 3",
+      "quote": "Membrane R activates"
+    },
+    {
+      "id": "S3",
+      "file": "source.txt",
+      "locator": "line 4",
+      "quote": "K modifies cytosolic"
+    },
+    {
+      "id": "S4",
+      "file": "source.txt",
+      "locator": "line 5",
+      "quote": "B inhibits R"
+    },
+    {
+      "id": "S5",
+      "file": "source.txt",
+      "locator": "line 6",
+      "quote": "The same F moves"
+    },
+    {
+      "id": "S6",
+      "file": "source.txt",
+      "locator": "line 7",
+      "quote": "The annotated readout"
+    }
+  ],
+  "caption": "F is shown in two locations. The dashed association has no assigned direction.",
+  "uncertainty": [
+    "B–F association is tentative (S4). No numeric scale was supplied."
+  ]
+}

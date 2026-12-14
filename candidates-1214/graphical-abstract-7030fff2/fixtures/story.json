@@ -1,0 +1,57 @@
+{
+  "reading": "horizontal",
+  "scope": "One synthetic condition; no inference about field use.",
+  "question": {
+    "node": "Q",
+    "ref": "S1",
+    "label": "Question:\nCan A reduce\nmodel dye?",
+    "lines": [
+      5,
+      6
+    ],
+    "quote": "whether sorbent A reduces a model dye concentration",
+    "values": [],
+    "file": "synthetic_source.md"
+  },
+  "method": {
+    "node": "M",
+    "ref": "S1",
+    "label": "Approach:\nBatch assay\n24 h, pH 7",
+    "lines": [
+      5,
+      6
+    ],
+    "quote": "24 h, pH 7",
+    "values": [
+      "24 h",
+      "pH 7"
+    ],
+    "file": "synthetic_source.md"
+  },
+  "result": {
+    "node": "R",
+    "ref": "S2",
+    "label": "Key result:\n85% decrease\n(synthetic)",
+    "lines": [
+      9,
+      11
+    ],
+    "quote": "(10.0 − 1.5) / 10.0 = 85%",
+    "values": [
+      "85%"
+    ],
+    "file": "synthetic_source.md"
+  },
+  "conclusion": {
+    "node": "C",
+    "ref": "S2",
+    "label": "Conclusion:\nCandidate only\nin this toy setting",
+    "lines": [
+      11,
+      13
+    ],
+    "quote": "as a candidate sorbent for this toy setting",
+    "values": [],
+    "file": "synthetic_source.md"
+  }
+}
