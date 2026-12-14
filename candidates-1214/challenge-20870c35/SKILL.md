@@ -7,6 +7,10 @@ description: Organize given research material into a purpose-built academic talk
 
 [GitHub 公开作品](https://github.com/studentlzy-spec/zzu-p2-skills/tree/main/candidates-1214/challenge-20870c35) · 交付包内 GITHUB_URL.txt 指向本次固定版本。来源与改动见 ORIGIN.md。
 
+## 在原稿上定点修订
+
+当工单要求在已有 PPTX 内精确改字时，全局设 mode 为 edit，build 和 verify 都追加 --original 起始稿.pptx。逐页保留原版式序号、成稿目标文字和实际来源。只在授权页填 edits，每项写 shape_id、before、after、reason。备注对象另指定 part 为 notes。不修改的页省略 edits。形状 ID 来自起始稿，文字必须在该对象内唯一匹配，前后文、其他形状、母版、未改页和媒体保持原状。原稿需与指定模板同源，改页数、重建图表或换母版需单独迁移。跨行、域、链接和签名冲突应转人工处理。输出后检查 build.json 的 original_parts 和 result.json 的 change_record，再完成逐页复核。
+
 ## 本次修订的用法
 
 在计划中用 audience 和 goal 定义听众要做的决定。每页写 seconds、why、limit、transition、notes，备份页设 backup=true 且 seconds=0。slot_seconds 必须等于主讲页合计加 qa_seconds 和 buffer_seconds。qa_prep 为对象数组，每项有 question、answer_point、source、limit 和能展示证据的 page。用讲稿先演练，超时先删次要内容，再精简主张，保留边界。无论文 PDF 时从下方命令去掉 --source 及其值，按原材料核验来源。

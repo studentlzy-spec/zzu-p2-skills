@@ -35,6 +35,9 @@ def project(a):
     if file.parent!=out or file.suffix.lower()!='.pptx' or file.is_symlink():raise ValueError('Use a plain deck_name')
     inputs={k:sha(x) for k,x in [('case',a.case),('plan',a.spec),('template',template)]}
     if a.source:inputs['source']=sha(a.source)
+    mode=p.get('mode','new')
+    if mode not in ('new','edit'):raise ValueError('Use new or edit. For a full adaptation first map the source and target manually.')
+    if (mode=='edit')!=bool(a.original):raise ValueError('Use --original exactly for mode=edit. An original will never be silently discarded.')
     if a.original:inputs['original']=sha(a.original)
     problems=[]
     if not pages:raise ValueError('No slides')
@@ -53,7 +56,12 @@ def project(a):
     save(out/'result.json',draft)
     context=focus.prepare(p,a,problems)
     if a.action=='build':
-        log=kit.build(str(template),p,str(file),str(a.spec.resolve().parent))
+        if mode=='edit':
+            import amend
+            log=amend.apply(a.original,template,file,p)
+        else:
+            if any(x.get('edits') for x in pages):raise ValueError('Explicit edits require mode=edit')
+            log=kit.build(str(template),p,str(file),str(a.spec.resolve().parent))
         log.update(inputs=inputs,deck_sha256=sha(file))
         save(out/'build.json',log)
         draft.update(editable_source=file.name,exceptions=['Check the same deck with the verify command'])
@@ -61,6 +69,10 @@ def project(a):
     else:
         log=read(out/'build.json')
         if inputs!=log['inputs'] or sha(file)!=log['deck_sha256']:raise ValueError('Inputs or editable deck changed. Rebuild in a new directory.')
+    if mode=='edit':
+        import amend
+        if amend.compare(a.original,file,log['original_parts']['changed'])!=log['original_parts']:
+            raise ValueError('Protected parts mismatch')
     problems.extend(log['warnings'])
     deck=Presentation(file);tpl=kit.open_template(str(template))
     if len(deck.slides)!=len(pages) or len(log['pages'])!=len(pages):raise ValueError('Plan and actual page count differ')
@@ -80,6 +92,10 @@ def project(a):
                 if obj.left < -12700 or obj.top < -12700 or obj.left+obj.width>deck.slide_width+12700 or obj.top+obj.height>deck.slide_height+12700:
                     problems.append(f'Page {i} shape {obj.shape_id}: outside slide')
                 bounds.append(dict(id=obj.shape_id,box=[obj.left,obj.top,obj.width,obj.height]))
+        if mode=='edit':
+            for field in ('title','subtitle','bullets'):
+                intended=page.get(field)
+                if intended and norm(lines(intended)) not in norm(''.join(visible)):problems.append(f'Page {i}: original text does not match planned {field}')
         for role,idx in plan['slots'].items():
             ph=slide.placeholders[idx]
             if role=='figure':
@@ -130,6 +146,9 @@ def project(a):
         compliance_checks=domain,evidence=rows,render_record='proof.json',slide_count=len(rows))
     if 'pdf_sha256' in report:
         mapped.update(pdf=pdf.name,export_pdf=pdf.name,export_artifact=pdf.name,previews=[r['preview'] for r in rows],render_checks=report)
+    if mode=='edit':
+        mapped['change_record']=log['edits']
+        mapped['source_comparison']=log['original_parts']
     for k in ('time_budget','questions','outline','mapping','limitations'):
         if k in domain:mapped[k]=domain[k]
     for k,v in p.get('fields',{}).items():

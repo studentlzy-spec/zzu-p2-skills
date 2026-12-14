@@ -7,6 +7,10 @@ description: Apply a supplied academic PowerPoint template to research material 
 
 [GitHub 公开作品](https://github.com/studentlzy-spec/zzu-p2-skills/tree/main/candidates-1214/ppt-710fbc72) · 交付包内 GITHUB_URL.txt 指向本次固定版本。来源与改动见 ORIGIN.md。
 
+## 核对导出图表
+
+图表区域自己也要通过核对。把只有图表内才该出现的数值、单位或类别填入这一页的 must_render_figure 数组，正文重复同一数字不能代替图内证据。查看 template-audit.json 的 rendered_figures 和 review。导出页必须能看到实际内容。单系列、正值、线性零基线的簇状柱图若每柱分别指定了不同的纯 RGB 颜色，脚本会在 PDF 可见区域检查各柱高度、顺序及基线。其他图型或复杂配色按 review 提示核对。只在有明确要求时填写全稿或逐页 min_pdf_pt。未指定字号下限时，低于 7 pt 的片段仅提示人工复核。
+
 ## 本次修订的用法
 
 正式适配建议把计划 require_visual_review 设为 true。先核对母版、版式、图表坐标和页脚，再看 template-audit.json 的 review 和 issues。首轮 verify 会在工作目录生成 review-template.json。打开全部预览并与源稿逐项对照，在 review.json 的 pages 数组逐项填写 observation 并记录 unresolved。再用同一份 PDF 执行 verify。缺页、换图和旧版检查结果都会提示重新确认。

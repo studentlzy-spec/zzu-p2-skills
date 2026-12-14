@@ -7,6 +7,10 @@ description: Turn a provided paper PDF or paper-derived research material into a
 
 [GitHub 公开作品](https://github.com/studentlzy-spec/zzu-p2-skills/tree/main/candidates-1214/ppt-c7b80f0d) · 交付包内 GITHUB_URL.txt 指向本次固定版本。来源与改动见 ORIGIN.md。
 
+## 在原稿上定点修订
+
+当工单要求在已有 PPTX 内精确改字时，全局设 mode 为 edit，build 和 verify 都追加 --original 起始稿.pptx。逐页保留原版式序号、成稿目标文字和实际来源。只在授权页填 edits，每项写 shape_id、before、after、reason。备注对象另指定 part 为 notes。不修改的页省略 edits。形状 ID 来自起始稿，文字必须在该对象内唯一匹配，前后文、其他形状、母版、未改页和媒体保持原状。原稿需与指定模板同源，改页数、重建图表或换母版需单独迁移。跨行、域、链接和签名冲突应转人工处理。输出后检查 build.json 的 original_parts 和 result.json 的 change_record，再完成逐页复核。
+
 ## 本次修订的用法
 
 每页 evidence 另含 strength 表达证据强度，values 列出须同时出现在引文和页面的数值与单位。原图裁切为独立图像，文字可编辑。需要对数据再作图时另交原表与可编辑图表，不把截图宣称为原生数据图。

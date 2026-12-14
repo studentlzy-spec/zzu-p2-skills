@@ -149,3 +149,9 @@ Run `python3 scripts/drawkit.py selftest` and `python3 scripts/smoke_demo.py` fr
 新增独立工单和图稿对照，核对遗漏、反向连线、接口、步骤与分支。合成检查共 14 项。真实入口能把反向边定位到具体项目并保留部分成果。
 
 绘制前单独从来源抄录工单，勿由成图反推。required_parts 和 forbidden_parts 列出 ID，edges 按 from、to、rel、from_port、to_port 记录已知条件，source 保留定位，steps 为 ID 到步骤号的映射，parallel_branches 列出并联分支。传入 --expected，只有工单列全所有连线才加 --strict。结果见 work_order 和 validation_report。只对结构化图稿进行对应检查。外来 SVG 仍要核对实际修改元素和两端位置。合成例可运行 `python scripts/run_case.py --input fixtures --spec fixtures/demo_graph.json --expected fixtures/expected.json --strict --output demo-out --work demo-work`。
+
+## 核对实际落点
+
+成稿后看 validation_report 中 validation.rendered_connections。每条路径都应接到声明的两端，from_port、to_port 必须与工单一致。脚本从本工具的 SVG 检查连线是否穿过节点，并核对端点、终止符方向和接口标识。自动排版会根据连线标签宽度预留列间距。固定坐标仍按原件保留。曲线、自环及非矩形轮廓要在预览中核对。端口标识只说明连接关系，若材料指定物理接口位置，须在图上单独标明。复核导出后被编辑的本工具原生图，可用 python scripts/verify_wires.py graph.json drawing.svg。
+
+用合成案例检查六条连接。错端点、端口改名、箭头反向都会触发对应边的提示。

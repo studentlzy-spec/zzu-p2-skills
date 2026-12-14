@@ -7,6 +7,10 @@ description: Generate or edit source-grounded scientific relationship schematics
 
 [GitHub 公开作品](https://github.com/studentlzy-spec/zzu-p2-skills/tree/main/candidates-1214/challenge-98e5a474) · 交付包内 GITHUB_URL.txt 指向本次固定版本。来源与改动见 ORIGIN.md。
 
+## 复查可见文字和箭头
+
+先检查 result.json 的 integrity.marks。它把成稿中可选中的标签、分行、节点填色、边型和箭头方向与输入图谱比对。标识相同的对象也可能写错。出现差异时按报告里的 ID 回到原材料确认，再修改图谱并重导。额外复核图例、区间、单位、缩放和人工标注。脚本只解释本工具生成的原生图，外部 SVG 走保留原结构的局部修改流程。可用 python examples/test_marks.py 重放。
+
 ## 本次修订的用法
 
 在工单明确实体位置时保留 pos，连接按真实来源写 from、to、rel 和 evidence。脚本保留已有清晰走线，遇到挡路的节点时按矩形边界搜索折线并预留端口间距。看 result.json 的 integrity.blocked_routes，若有条目则调大间距重绘。自环、文字遮挡和多边交叉仍需目检。运行 `python examples/test_routes.py` 可复核对齐三节点时的绕线。

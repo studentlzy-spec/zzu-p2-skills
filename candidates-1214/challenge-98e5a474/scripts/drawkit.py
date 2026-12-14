@@ -514,7 +514,10 @@ def render_svg(spec, extra_meta=None):
         else:
             d, lab = _route(a, b, nodes)
             verts = [(float(x),float(y)) for x,y in re.findall(r'[ML] ([-.0-9]+) ([-.0-9]+)', d)]
-            if len(verts)<2 or not orthogonal.path_is_clear(verts,[orthogonal.box(n) for n in nodes]):
+            # d and shape widths are serialized to tenths. Allow the combined
+            # origin/size rounding margin only in the exported path comparison.
+            interiors=[(x+.11,y+.11,X-.11,Y-.11) for x,y,X,Y in map(orthogonal.box,nodes)]
+            if len(verts)<2 or not orthogonal.path_is_clear(verts,interiors):
                 blocked.append(e.get('id') or str((e['from'],e['to'])))
         dashattr = ' stroke-dasharray="%s"' % dash if dash else ""
         eid = e.get("id") or "%s->%s" % (e["from"], e["to"])

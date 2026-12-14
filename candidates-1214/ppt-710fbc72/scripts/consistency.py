@@ -56,6 +56,7 @@ def ratio(fg,bg):
 
 def audit(target,plan,pdf):
     from deck import ptype
+    import figure_proof
     out=Presentation(target)
     template=Presentation(plan['template']) if plan.get('template') else None
     issues=[];review=[];pages=[];stack=defaultdict(dict)
@@ -69,6 +70,7 @@ def audit(target,plan,pdf):
         if plan.get('min_ppi') and pic['effective_ppi'] and min(pic['effective_ppi'])<plan['min_ppi']:
             issues.append('Low effective PPI on page '+str(pic['page']))
     doc=fitz.open(pdf) if pdf and Path(pdf).is_file() else None
+    proofs=[]
     for no,slide in enumerate(out.slides,1):
         sp=plan['slides'][no-1] if no<=len(plan['slides']) else {}
         layout=slide.slide_layout
@@ -123,6 +125,15 @@ def audit(target,plan,pdf):
         typography=[]
         if doc is not None and no<=len(doc):
             page=doc[no-1]
+            for shape in slide.shapes:
+                if not (shape.has_chart or hasattr(shape,'image')):continue
+                try:
+                    item,miss,manual=figure_proof.inspect(page,shape,sp)
+                    proofs.append(dict(page=no,**item))
+                    issues.extend(f'Page {no}: '+msg for msg in miss)
+                    review.extend(f'Page {no}: '+msg for msg in manual)
+                except Exception as exc:
+                    review.append(f'Page {no}: inspect unverified figure {shape.shape_id}: {exc}')
             for block in page.get_text('dict')['blocks']:
                 for ln in block.get('lines',[]):
                     for span in ln['spans']:
@@ -132,6 +143,11 @@ def audit(target,plan,pdf):
                         if sp.get('uniform_background'):
                             item['contrast']=ratio(item['color'],sp['uniform_background'])
                             if item['contrast']<plan.get('contrast_floor',3):review.append(f'Page {no} confirm contrast: '+item['text'][:32])
+                        floor=sp.get('min_pdf_pt',plan.get('min_pdf_pt'))
+                        if floor is not None and item['pt']+.05<float(floor):
+                            issues.append(f"Page {no}: {item['pt']} pt below required {floor} pt: "+item['text'][:30])
+                        elif floor is None and item['pt']<7:
+                            review.append(f"Page {no}: inspect unusually small {item['pt']} pt text "+item['text'][:30])
                         typography.append(item)
             required=sp.get('must_render',[])
             text=''.join(page.get_text().split())
@@ -143,5 +159,5 @@ def audit(target,plan,pdf):
     for key,v in stack.items():
         if len(v)>1:review.append('Cross-page alignment drift '+key)
     return dict(status='partial' if issues else 'ok',pages=pages,issues=issues,review=review,pictures=vision['pictures'],
-                alignment=stack,theme_by_master={str(m.part.partname):theme(m) for m in out.slide_masters},
+                rendered_figures=proofs,alignment=stack,theme_by_master={str(m.part.partname):theme(m) for m in out.slide_masters},
                 scope='Slide, master, slot and PDF text facts. Confirm crop, rasterized labels, footers and actual backgrounds visually.')

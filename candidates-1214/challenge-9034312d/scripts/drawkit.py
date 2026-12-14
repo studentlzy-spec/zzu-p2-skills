@@ -185,7 +185,10 @@ def layout(spec):
     x, xpos = margin, {}
     for r in sorted(cols):
         xpos[r] = x
-        x += colw[r] + HGAP
+        labels=[e["label"] for e in edges if e.get("label") and rank.get(e.get("from"))==r
+                and rank.get(e.get("to"))==r+1]
+        gap=max([HGAP]+[est_width(text,10.5)+26 for text in labels])
+        x += colw[r] + gap
     content_w = (x - HGAP) if cols else 0.0
     for r in sorted(cols):
         yy = y0 + (content_h - heights[r]) / 2.0
@@ -817,12 +820,13 @@ def render_svg(spec, extra_meta=None):
         dashattr = ' stroke-dasharray="%s"' % dash if dash else ""
         eid = e.get("id") or "%s->%s" % (e["from"], e["to"])
         drawn_edges.append(eid)
+        attrs=' '.join('data-'+key.replace('_','-')+'="'+esc(e.get(key) or '')+'"' for key in
+                       ('from','to','from_port','to_port','evidence'))
         L.append('<path id="edge-%s" class="edge rel-%s" d="%s" fill="none" '
-                 'stroke="%s" stroke-width="%.1f"%s data-evidence="%s"><title>%s'
+                 'stroke="%s" stroke-width="%.1f"%s %s><title>%s'
                  '</title></path>'
                  % (esc(eid), esc(rel), d, color, 2.4 if e.get("emphasis") else 1.8,
-                    dashattr, esc(e.get("evidence", "")),
-                    esc("%s: %s" % (rel, e.get("label", "")))))
+                    dashattr,attrs,esc("%s: %s" % (rel, e.get("label", "")))))
         L.append(_terminal(kind, color, d))
         if e.get("label"):
             label = e["label"]

@@ -58,3 +58,24 @@ python scripts/deliver.py verify "$@"
 ```
 
 3. 首轮 verify 用 LibreOffice 导出，已有同版原生 PDF 时加 --pdf 路径。首次导出后保留 partial 并产生 review-template.json。比对实际 PNG、PDF、原图和讲稿，复制此文件到 /app/work/review.json，在每页 observation 记录可见事实与问题，将剩余问题填入 unresolved，保持摘要值不变。再执行 `python scripts/deliver.py verify "$@" --pdf /app/output/presentation.pdf --review /app/work/review.json`。其他文件名按 deck_name 替换。检查 proof.json、result.json 的 exceptions，未映射的工单字段需基于真实证据在计划 fields 补齐。超出模板能力的内容应留在限制说明里。
+
+## 在原稿上定点修订
+
+当工单要求在已有 PPTX 内精确改字时，全局设 mode 为 edit，build 和 verify 都追加 --original 起始稿.pptx。逐页保留原版式序号、成稿目标文字和实际来源。只在授权页填 edits，每项写 shape_id、before、after、reason。备注对象另指定 part 为 notes。不修改的页省略 edits。形状 ID 来自起始稿，文字必须在该对象内唯一匹配，前后文、其他形状、母版、未改页和媒体保持原状。原稿需与指定模板同源，改页数、重建图表或换母版需单独迁移。跨行、域、链接和签名冲突应转人工处理。输出后检查 build.json 的 original_parts 和 result.json 的 change_record，再完成逐页复核。
+
+三页合成稿只替换第 1 页标题。重新导出后第 2、3 页的 PNG 逐字节一致，PPTX 内部另外 51 个部件未改变。
+
+以下为原稿局部修订的示例片段。合并到对应页的计划中，并同步把该页 title 改为目标文字。
+
+```json
+{
+  "edits": [
+    {
+      "shape_id": 2,
+      "before": "Two paths, one file",
+      "after": "One file, two review paths",
+      "reason": "Lead with the shared input"
+    }
+  ]
+}
+```

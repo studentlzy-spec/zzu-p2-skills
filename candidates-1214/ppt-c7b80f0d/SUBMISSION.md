@@ -46,3 +46,5 @@ python scripts/deliver.py verify "$@"
 ```
 
 3. 首轮 verify 用 LibreOffice 导出，已有同版原生 PDF 时加 --pdf 路径。首次导出后保留 partial 并产生 review-template.json。比对实际 PNG、PDF、原图和讲稿，复制此文件到 /app/work/review.json，在每页 observation 记录可见事实与问题，将剩余问题填入 unresolved，保持摘要值不变。再执行 `python scripts/deliver.py verify "$@" --pdf /app/output/presentation.pdf --review /app/work/review.json`。其他文件名按 deck_name 替换。检查 proof.json、result.json 的 exceptions，未映射的工单字段需基于真实证据在计划 fields 补齐。超出模板能力的内容应留在限制说明里。
+
+在原稿上定点修订。三页合成稿只替换第 1 页标题。重新导出后第 2、3 页的 PNG 逐字节一致，PPTX 内部另外 51 个部件未改变。

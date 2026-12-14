@@ -149,6 +149,15 @@ def main(argv=None):
             drawkit._write(out_svg, svg)
             wrote_source = True
             info["spec_origin"] = origin
+            from verify_wires import audit
+            try:
+                rep["rendered_connections"]=audit(spec,_read(out_svg))
+            except (KeyError,IndexError,ValueError,TypeError) as exc:
+                rep["rendered_connections"]={"issues":["Readback incomplete: "+str(exc)]}
+            if rep["rendered_connections"]["issues"]:
+                status="partial"
+                notes.extend(rep["rendered_connections"]["issues"])
+                rep["ok"]=False
             info["port_audit"] = rep.get("port_audit", {})
             if args.expected:
                 expected = _load(args.expected)

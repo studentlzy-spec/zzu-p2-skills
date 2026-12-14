@@ -19,3 +19,5 @@
 从真实模板重建并通过四页原生导出复查。视觉检查现在逐页绑定 PPTX、PDF 和 PNG 的文件摘要，修改模板或重新导出后可识别旧版审阅记录。
 
 正式适配建议把计划 require_visual_review 设为 true。先核对母版、版式、图表坐标和页脚，再看 template-audit.json 的 review 和 issues。首轮 verify 会在工作目录生成 review-template.json。打开全部预览并与源稿逐项对照，在 review.json 的 pages 数组逐项填写 observation 并记录 unresolved。再用同一份 PDF 执行 verify。缺页、换图和旧版检查结果都会提示重新确认。
+
+核对导出图表。实测保留文字、刻度和图注但盖住一根柱子，检查能定位到第 3 页。四页合成稿原版通过，设置 13 pt 下限后能指出 12 pt 的页脚。

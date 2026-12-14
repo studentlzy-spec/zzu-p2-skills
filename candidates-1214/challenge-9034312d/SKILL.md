@@ -7,6 +7,10 @@ description: Build or edit source-grounded experimental apparatus and technical-
 
 [GitHub 公开作品](https://github.com/studentlzy-spec/zzu-p2-skills/tree/main/candidates-1214/challenge-9034312d) · 交付包内 GITHUB_URL.txt 指向本次固定版本。来源与改动见 ORIGIN.md。
 
+## 核对实际落点
+
+成稿后看 validation_report 中 validation.rendered_connections。每条路径都应接到声明的两端，from_port、to_port 必须与工单一致。脚本从本工具的 SVG 检查连线是否穿过节点，并核对端点、终止符方向和接口标识。自动排版会根据连线标签宽度预留列间距。固定坐标仍按原件保留。曲线、自环及非矩形轮廓要在预览中核对。端口标识只说明连接关系，若材料指定物理接口位置，须在图上单独标明。复核导出后被编辑的本工具原生图，可用 python scripts/verify_wires.py graph.json drawing.svg。
+
 ## 本次修订的用法
 
 绘制前单独从来源抄录工单，勿由成图反推。required_parts 和 forbidden_parts 列出 ID，edges 按 from、to、rel、from_port、to_port 记录已知条件，source 保留定位，steps 为 ID 到步骤号的映射，parallel_branches 列出并联分支。传入 --expected，只有工单列全所有连线才加 --strict。结果见 work_order 和 validation_report。只对结构化图稿进行对应检查。外来 SVG 仍要核对实际修改元素和两端位置。合成例可运行 `python scripts/run_case.py --input fixtures --spec fixtures/demo_graph.json --expected fixtures/expected.json --strict --output demo-out --work demo-work`。

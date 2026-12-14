@@ -178,6 +178,12 @@ def main(argv=None):
                 svg_rep = integrity.compare_graph_to_svg(
                     spec, svg, expected_edges=case.get("expected_edges"))
                 _merge_integrity(intg, svg_rep, "svg")
+                import markcheck
+                marks=markcheck.audit(spec,_read(out_svg))
+                intg["marks"]=marks
+                for finding in marks["issues"]:
+                    intg["errors"].append(dict(code="E_RENDER_MARK",severity="error",message=finding))
+                    notes.append(finding)
             if intg["errors"]:
                 status = "partial"
                 notes.append("integrity: %d unmet check(s)" % len(intg["errors"]))
